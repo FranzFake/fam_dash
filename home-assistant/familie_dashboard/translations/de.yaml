@@ -1,0 +1,7 @@
+configuration:
+  google_routes_key:
+    name: Google-API-Schlüssel
+    description: Serverseitiger Schlüssel mit Freigabe für Routes API und Map Tiles API. Für Kalender und Stundenpläne kann das Feld leer bleiben.
+  google_tiles_key:
+    name: Separater Schlüssel für Map Tiles API (optional)
+    description: Nur ausfüllen, wenn für die Karten ein anderer Schlüssel verwendet wird. Sonst gilt der Google-API-Schlüssel oben.

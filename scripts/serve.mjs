@@ -1,0 +1,45 @@
+import http from 'node:http';
+import { readFile, stat } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
+import { createWebUntisApi } from './webuntis-api.mjs';
+import { createICloudApi } from './icloud-api.mjs';
+import { createGoogleRoutesApi } from './google-routes-api.mjs';
+import { createGoogleTilesApi } from './google-tiles-api.mjs';
+import { loadServerEnvironment } from './server-secrets.mjs';
+
+try { loadServerEnvironment(); }
+catch (error) { console.error(error.message); process.exit(1); }
+
+const root = path.resolve(fileURLToPath(new URL('../mockups/', import.meta.url)));
+const base = '/local/familie/';
+const port = Number(process.env.FAMILY_PORT || 3145);
+const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml' };
+const webuntis = createWebUntisApi();
+const icloud = createICloudApi();
+const googleRoutes = createGoogleRoutesApi();
+const googleTiles = createGoogleTilesApi();
+const server = http.createServer(async (req, res) => {
+  try {
+    const url = new URL(req.url, 'http://localhost');
+    if (await webuntis(req, res, url)) return;
+    if (await icloud(req, res, url)) return;
+    if (await googleTiles(req, res, url)) return;
+    if (await googleRoutes(req, res, url)) return;
+    if (url.pathname === '/' || url.pathname === '/local/familie') {
+      res.writeHead(302, { Location: base });
+      return res.end();
+    }
+    if (!url.pathname.startsWith(base)) { res.writeHead(404); return res.end('Nicht gefunden'); }
+    let file = path.resolve(root, decodeURIComponent(url.pathname.slice(base.length)) || 'index.html');
+    if (!file.startsWith(root + path.sep) && file !== path.join(root, 'index.html')) { res.writeHead(403); return res.end(); }
+    const info = await stat(file);
+    if (info.isDirectory()) {
+      if (!url.pathname.endsWith('/')) { res.writeHead(302, { Location: url.pathname + '/' + url.search }); return res.end(); }
+      file = path.join(file, 'index.html');
+    } else if (!info.isFile()) { res.writeHead(404); return res.end(); }
+    res.writeHead(200, { 'Content-Type': types[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-store' });
+    res.end(await readFile(file));
+  } catch { res.writeHead(404); res.end('Nicht gefunden'); }
+});
+server.listen(port, '127.0.0.1', () => console.log(`Familien-Dashboard: http://127.0.0.1:${port}${base}`));

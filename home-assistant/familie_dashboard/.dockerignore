@@ -1,0 +1,13 @@
+*
+!Dockerfile
+!package.json
+!package-lock.json
+!dist/
+!dist/**
+!scripts/
+!scripts/**
+!mockups/
+!mockups/klar-varianten/
+!mockups/klar-varianten/assets/
+!mockups/klar-varianten/assets/data/
+!mockups/klar-varianten/assets/data/google-route-traffic.js

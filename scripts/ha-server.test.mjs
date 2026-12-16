@@ -1,0 +1,90 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtemp, mkdir, writeFile, rm, realpath } from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { authorizeIngress, localApiHeaders } from './ha-ingress.mjs';
+import { createHaServer, addonOptions } from './ha-server.mjs';
+import { apiPath } from '../mockups/klar-varianten/assets/data/api-path.js';
+
+const prefix = '/api/hassio_ingress/example_session-123';
+const headers = { 'x-forwarded-prefix': prefix, 'x-forwarded-host': 'homeassistant.local:8123', 'x-forwarded-proto': 'http', origin: 'http://homeassistant.local:8123', 'content-type': 'application/json', 'sec-fetch-site': 'same-origin' };
+const request = (extra = {}) => ({ method: 'POST', socket: { remoteAddress: '172.30.32.2' }, headers: { ...headers }, ...extra });
+
+test('Ingress requires the actual Supervisor peer and rejects spoofed headers, missing prefixes, foreign origins and non-JSON writes', () => {
+  assert.equal(authorizeIngress(request()), true);
+  assert.equal(authorizeIngress(request({ socket: { remoteAddress: '::ffff:172.30.32.2' } })), true);
+  for (const remoteAddress of ['127.0.0.1', '192.168.1.1', '172.30.32.3', undefined]) assert.equal(authorizeIngress(request({ socket: { remoteAddress } })), false);
+  for (const value of [{ origin: 'https://attacker.example' }, { origin: undefined }, { 'sec-fetch-site': 'cross-site' }, { 'sec-fetch-site': 'same-site' }, { 'x-forwarded-prefix': undefined }, { 'x-forwarded-prefix': '//attacker.example' }, { 'x-forwarded-host': 'homeassistant.local:8123,evil.example' }, { 'x-forwarded-proto': 'javascript' }]) assert.equal(authorizeIngress(request({ headers: { ...headers, ...value } })), false);
+  const legacy = { ...headers, 'x-ingress-path': prefix }; delete legacy['x-forwarded-prefix'];
+  assert.equal(authorizeIngress(request({ headers: legacy })), true);
+  assert.equal(authorizeIngress(request({ headers: { ...headers, 'x-forwarded-proto': 'https', origin: 'https://homeassistant.local:8123' } })), true);
+  const local = localApiHeaders(headers);
+  assert.equal(local.origin, 'http://127.0.0.1:8099');
+  assert.equal(headers.origin, 'http://homeassistant.local:8123', 'Normalization does not overwrite original metadata');
+});
+
+test('API paths keep the ingress prefix for static and dynamically imported browser modules and retain static hosting support', () => {
+  for (const visible of ['http://localhost:3145/local/familie/', `https://home.example${prefix}/local/familie/`]) {
+    const moduleUrl = visible + 'klar-varianten/assets/data/api-path.js';
+    for (const service of ['icloud', 'webuntis', 'google', 'google/tiles']) assert.equal(apiPath(service, moduleUrl), new URL(visible).pathname + 'api/' + service);
+  }
+  assert.equal(apiPath('icloud'), '/local/familie/api/icloud', 'Node module tests retain their existing endpoint');
+});
+
+test('Add-on secrets are optional server options; malformed values fail without reflecting secrets in error messages', () => {
+  assert.deepEqual(addonOptions({}), { google_routes_key: '', google_tiles_key: '' });
+  assert.deepEqual(addonOptions({ google_routes_key: ' example-key ', arbitrary: 'ignored' }), { google_routes_key: 'example-key', google_tiles_key: '' });
+  for (const value of [null, [], { google_routes_key: 4 }, { google_routes_key: 'private\nkey' }, { google_tiles_key: 's'.repeat(1001) }]) assert.throws(() => addonOptions(value), error => !/private|ssss/.test(error.message));
+});
+
+test('HTTP ingress serves only built files, keeps redirects relative, protects APIs and never returns keys', async () => {
+  const local = fileURLToPath(new URL('../.local/', import.meta.url));
+  await mkdir(local, { recursive: true });
+  const root = await mkdtemp(path.join(local, 'ha-test-'));
+  let server, denied;
+  const secret = 'private-addon-google-key';
+  try {
+    await mkdir(path.join(root, 'klar-varianten'));
+    await writeFile(path.join(root, 'index.html'), '<title>family</title>');
+    await writeFile(path.join(root, 'klar-varianten/index.html'), '<title>calendar</title>');
+    await writeFile(path.join(root, '.env'), secret);
+    await writeFile(path.join(root, 'options.json'), secret);
+    server = await createHaServer({ root, supervisorIp: '127.0.0.1', options: { google_routes_key: secret }, fetchImpl: () => { throw Error('External provider must not be called by this test'); } });
+    await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+    const base = 'http://127.0.0.1:' + server.address().port;
+    const get = (route, init = {}) => fetch(base + route, { ...init, headers: { ...headers, ...init.headers }, redirect: 'manual' });
+    const redirect = await get('/?view=month');
+    assert.equal(redirect.headers.get('location'), './local/familie/?view=month');
+    assert.equal(new URL(redirect.headers.get('location'), 'https://ha.example' + prefix + '/').pathname, prefix + '/local/familie/');
+    const index = await get('/local/familie/'); assert.equal(index.status, 200); assert.match(await index.text(), /family/);
+    const calendar = await get('/local/familie/klar-varianten/'); assert.equal(calendar.status, 200); assert.match(await calendar.text(), /calendar/);
+    const runtime = await get('/local/familie/api/runtime');
+    assert.equal(runtime.status, 200); assert.equal(runtime.headers.get('cache-control'), 'no-store');
+    const initialRuntime = await runtime.json();
+    assert.match(initialRuntime.instance, /^[a-f0-9-]{36}$/);
+    await writeFile(path.join(root, 'build-info.json'), JSON.stringify({ build: 'updated-frontend' }));
+    const updatedRuntime = await (await get('/local/familie/api/runtime')).json();
+    assert.equal(updatedRuntime.instance, initialRuntime.instance); assert.equal(updatedRuntime.build, 'updated-frontend');
+    assert.equal((await get('/local/familie/klar-varianten')).headers.get('location'), './klar-varianten/');
+    assert.equal((await get('/local/familie/', { method: 'HEAD' })).status, 200);
+    for (const route of ['/local/familie/.env', '/local/familie/options.json', '/local/familie/%2eenv', '/local/familie/%2e%2e%2fpackage.json', '/scripts/start-addon.mjs']) assert.equal((await get(route)).status, 404, route);
+    for (const route of ['icloud/status', 'webuntis/status', 'google/status']) {
+      const response = await get('/local/familie/api/' + route);
+      assert.equal(response.status, 200, route); assert.ok(!(await response.text()).includes(secret));
+    }
+    const invalid = await get('/local/familie/api/icloud/connect', { method: 'POST', body: '{}' });
+    assert.equal(invalid.status, 400, 'Trusted browser JSON reaches the existing API guard and input validation');
+    const nonJson = await get('/local/familie/api/icloud/connect', { method: 'POST', headers: { 'content-type': 'text/plain' }, body: '{}' });
+    assert.equal(nonJson.status, 403);
+    const csrf = await get('/local/familie/api/webuntis/disconnect', { method: 'POST', headers: { origin: 'https://attacker.example' }, body: '{"child":"oskar"}' });
+    assert.equal(csrf.status, 403);
+    assert.equal((await fetch(base + '/local/familie/')).status, 403, 'No ingress metadata gives no page access');
+    denied = await createHaServer({ root }); await new Promise(resolve => denied.listen(0, '127.0.0.1', resolve));
+    assert.equal((await fetch('http://127.0.0.1:' + denied.address().port + '/local/familie/', { headers })).status, 403, 'Production configuration rejects non-Supervisor peers, even with forged ingress headers');
+  } finally {
+    for (const instance of [server, denied]) if (instance) { instance.closeAllConnections(); await new Promise(resolve => instance.close(resolve)); }
+    const resolved = await realpath(root); if (path.dirname(resolved) !== await realpath(local) || !path.basename(resolved).startsWith('ha-test-')) throw Error('Unexpected test directory');
+    await rm(resolved, { recursive: true });
+  }
+});

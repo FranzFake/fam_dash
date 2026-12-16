@@ -1,0 +1,21 @@
+{
+  "name": "familien-dashboard",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "description": "Familien-Dashboard mit Kalendern, Wetterdiagramm, Stundenplänen, Notizen, Aufgaben und Einkaufslisten.",
+  "scripts": {
+    "postinstall": "node scripts/vendor-map.mjs",
+    "dev": "node scripts/serve.mjs",
+    "build": "node scripts/build-mockup.mjs",
+    "build:mockup": "node scripts/build-mockup.mjs",
+    "package:ha": "node scripts/package-ha.mjs",
+    "check:secrets": "node scripts/check-repository-secrets.mjs",
+    "test": "node --test scripts/icloud-api.test.mjs scripts/webuntis-api.test.mjs scripts/school-events.test.mjs scripts/transit-api.test.mjs scripts/event-route.test.mjs scripts/google-routes-api.test.mjs scripts/google-tiles-api.test.mjs scripts/server-secrets.test.mjs scripts/rewards.test.mjs scripts/calendar-colors.test.mjs scripts/household-colors.test.mjs scripts/ha-server.test.mjs scripts/persistent-connections.test.mjs"
+  },
+  "dependencies": {
+    "fast-xml-parser": "^5.12.1",
+    "ical.js": "^2.2.1",
+    "leaflet": "^1.9.4"
+  }
+}

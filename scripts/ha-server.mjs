@@ -1,0 +1,71 @@
+import http from 'node:http';
+import { readFile, stat, realpath } from 'node:fs/promises';
+import path from 'node:path';
+import { createWebUntisApi } from './webuntis-api.mjs';
+import { createICloudApi } from './icloud-api.mjs';
+import { createGoogleRoutesApi } from './google-routes-api.mjs';
+import { createGoogleTilesApi } from './google-tiles-api.mjs';
+import { authorizeIngress, localApiHeaders } from './ha-ingress.mjs';
+import { randomUUID } from 'node:crypto';
+
+const base = '/local/familie/';
+const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.svg': 'image/svg+xml', '.txt': 'text/plain; charset=utf-8' };
+export function addonOptions(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw Error('Add-on-Konfiguration ist ungültig.');
+  const options = {};
+  for (const name of ['google_routes_key', 'google_tiles_key']) {
+    if (value[name] !== undefined && (typeof value[name] !== 'string' || value[name].length > 1000 || /[\r\n\0]/.test(value[name]))) throw Error('Google-Schlüssel in der Add-on-Konfiguration prüfen.');
+    options[name] = value[name]?.trim() || '';
+  }
+  return options;
+}
+
+export async function createHaServer({ root, options = {}, supervisorIp, fetchImpl = globalThis.fetch, connectionStore = null } = {}) {
+  const directory = await realpath(root), keys = addonOptions(options);
+  const instance = randomUUID();
+  const handlers = [createWebUntisApi({ fetchImpl, connectionStore }), createICloudApi({ fetchImpl, connectionStore }),
+    createGoogleTilesApi({ fetchImpl, apiKey: keys.google_tiles_key || keys.google_routes_key }),
+    createGoogleRoutesApi({ fetchImpl, apiKey: keys.google_routes_key })];
+  const server = http.createServer(async (req, res) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'same-origin');
+    if (!authorizeIngress(req, { supervisorIp })) {
+      res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
+      return res.end('Bitte über Home Assistant öffnen.');
+    }
+    req.headers = localApiHeaders(req.headers);
+    try {
+      const url = new URL(req.url, 'http://127.0.0.1:8099');
+      if (req.method === 'GET' && url.pathname === base + 'api/runtime') {
+        const build = await readFile(path.join(directory, 'build-info.json'), 'utf8').then(raw => JSON.parse(raw).build).catch(() => 'unknown');
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+        return res.end(JSON.stringify({ instance, build }));
+      }
+      for (const handle of handlers) if (await handle(req, res, url)) return;
+      if (!['GET', 'HEAD'].includes(req.method)) { res.writeHead(405); return res.end(); }
+      if (url.pathname === '/') { res.writeHead(302, { Location: './local/familie/' + url.search }); return res.end(); }
+      if (url.pathname === base.slice(0, -1)) { res.writeHead(302, { Location: './familie/' + url.search }); return res.end(); }
+      if (!url.pathname.startsWith(base)) { res.writeHead(404); return res.end(); }
+      const relative = decodeURIComponent(url.pathname.slice(base.length));
+      let file = path.resolve(directory, relative || 'index.html');
+      if (!file.startsWith(directory + path.sep) || relative.split(/[\\/]/).some(part => part.startsWith('.'))) { res.writeHead(404); return res.end(); }
+      const info = await stat(file);
+      if (info.isDirectory()) {
+        if (!url.pathname.endsWith('/')) { res.writeHead(302, { Location: './' + url.pathname.split('/').at(-1) + '/' + url.search }); return res.end(); }
+        file = path.join(file, 'index.html');
+      } else if (!info.isFile()) { res.writeHead(404); return res.end(); }
+      if (!(await realpath(file)).startsWith(directory + path.sep) || !types[path.extname(file)]) { res.writeHead(404); return res.end(); }
+      const content = await readFile(file);
+      res.writeHead(200, { 'Content-Type': types[path.extname(file)], 'Content-Length': content.length, 'Cache-Control': 'no-store' });
+      res.end(req.method === 'HEAD' ? undefined : content);
+    } catch {
+      if (!res.headersSent) res.writeHead(404);
+      res.end();
+    }
+  });
+  const reconnect = () => Promise.all(handlers.filter(h => h.reconnect).map(h => h.reconnect()));
+  let timer;
+  server.once('listening', () => { void reconnect(); timer = setInterval(() => { void reconnect(); }, 15000); timer.unref(); });
+  server.once('close', () => { clearInterval(timer); });
+  return server;
+}
