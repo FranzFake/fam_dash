@@ -11,7 +11,7 @@
     "build:mockup": "node scripts/build-mockup.mjs",
     "package:ha": "node scripts/package-ha.mjs",
     "check:secrets": "node scripts/check-repository-secrets.mjs",
-    "test": "node --test scripts/icloud-api.test.mjs scripts/webuntis-api.test.mjs scripts/school-events.test.mjs scripts/transit-api.test.mjs scripts/event-route.test.mjs scripts/google-routes-api.test.mjs scripts/google-tiles-api.test.mjs scripts/server-secrets.test.mjs scripts/rewards.test.mjs scripts/calendar-colors.test.mjs scripts/household-colors.test.mjs scripts/ha-server.test.mjs scripts/persistent-connections.test.mjs"
+    "test": "node --test scripts/icloud-api.test.mjs scripts/webuntis-api.test.mjs scripts/school-events.test.mjs scripts/transit-api.test.mjs scripts/event-route.test.mjs scripts/google-routes-api.test.mjs scripts/google-tiles-api.test.mjs scripts/server-secrets.test.mjs scripts/rewards.test.mjs scripts/calendar-colors.test.mjs scripts/household-colors.test.mjs scripts/ha-server.test.mjs scripts/persistent-connections.test.mjs scripts/ha-package.test.mjs"
   },
   "dependencies": {
     "fast-xml-parser": "^5.12.1",

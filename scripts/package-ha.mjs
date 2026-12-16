@@ -1,12 +1,14 @@
-import { cp, mkdir, lstat, realpath, rm, readFile, readdir } from 'node:fs/promises';
+import { cp, mkdir, lstat, realpath, rename, rm, readFile, readdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 
 const project = await realpath(fileURLToPath(new URL('../', import.meta.url)));
 const arguments_ = process.argv.slice(2);
-if (arguments_.length && (arguments_.length !== 2 || arguments_[0] !== '--version' || !/^\d+\.\d+\.\d+$/.test(arguments_[1]))) throw Error('Aufruf: npm run package:ha -- --version 0.3.2');
-const configFile = path.join(project, 'home-assistant/familie_dashboard/config.yaml');
+if (arguments_.length && (arguments_.length !== 2 || arguments_[0] !== '--version' || !/^\d+\.\d+\.\d+$/.test(arguments_[1]))) throw Error('Aufruf: npm run package:ha -- --version X.Y.Z');
+// Supervisor recursively discovers config.* files with JSON/YAML suffixes.
+// Keep the source manifest as .template so only the complete app is discovered.
+const configFile = path.join(project, 'home-assistant/familie_dashboard/config.yaml.template');
 if (arguments_.length) {
   const { writeFile } = await import('node:fs/promises');
   await writeFile(configFile, (await readFile(configFile, 'utf8')).replace(/^version:.*$/m, 'version: "' + arguments_[1] + '"'));
@@ -26,6 +28,7 @@ if (existing) {
   await rm(target, { recursive: true });
 }
 await cp(path.join(project, 'home-assistant/familie_dashboard'), target, { recursive: true });
+await rename(path.join(target, 'config.yaml.template'), path.join(target, 'config.yaml'));
 for (const file of ['package.json', 'package-lock.json']) await cp(path.join(project, file), path.join(target, file));
 await cp(path.join(project, 'dist'), path.join(target, 'dist'), { recursive: true });
 await mkdir(path.join(target, 'scripts'));
