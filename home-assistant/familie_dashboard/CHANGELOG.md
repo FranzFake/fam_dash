@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.3.5
+
+- Samstag und Sonntag in allen Kalenderansichten dezent grau hinterlegt, einschließlich Ganztagsterminen und Nachtmodus.
+- Wettergrafik mit unverzerrten Beschriftungen und runden Datenpunkten bei unterschiedlichen Bildschirmbreiten.
+
 ## 0.3.4
 
 - Echte Wetterdaten für den gespeicherten Wetterort über Open-Meteo, ohne API-Schlüssel.

@@ -16,6 +16,7 @@
 .weather-chart-open { display:block; width:100%; min-width:580px; min-height:0; border:0; border-radius:0; padding:0; background:transparent; text-align:initial; }
 .weather-chart-open:hover { background:transparent; }
 .weather-chart-svg { display:block; width:100%; height:64px; overflow:visible; font-family:inherit; }
+.weather-chart-plot { overflow:visible; }
 .weather-chart-grid { stroke:var(--line); stroke-width:1; stroke-dasharray:3 5; }
 .weather-chart-axis,.weather-chart-date { fill:var(--muted); font-size:10px; }
 .weather-chart-bar { fill:var(--rain-fill); }
@@ -46,6 +47,7 @@
 @media(max-width:1550px) { .weather-outlook>.weather-current { padding:0 18px; gap:10px; }.weather-outlook>.weather-current .high-low { display:none; }.weather-outlook .rain-widget { padding:0 16px; }.weather-outlook .rain-bars { display:none; }.weather-chart { padding-left:14px; } }
 @media(max-width:1100px) { .weather-outlook>.weather-current>span { display:none; }.weather-chart-legend { gap:9px; } }
 @media(max-width:750px) { .weather-outlook .rain-widget { display:inline-flex; min-width:80px; padding:0 10px; }.weather-outlook .rain-widget>.icon { display:none; }.weather-outlook .rain-widget strong { font-size:21px; }.weather-outlook .rain-widget small { font-size:9px; }.weather-chart { padding-left:10px; }.weather-chart-legend { display:none; } }
+@media(max-width:750px) { .weather-outlook { flex-wrap:wrap; row-gap:10px; }.weather-outlook .clock-block { flex:1; min-width:0; }.weather-outlook>.weather-current { padding:0 10px; }.weather-outlook .rain-widget { border-right:0; padding:0 0 0 10px; }.weather-outlook>.weather-chart { flex-basis:100%; max-width:100%; padding-left:0; } }
 .calendar-source-controls { display:flex; align-items:center; gap:2px; }
 .calendar-source { font-size:10px; min-height:34px; padding:0 7px; border:0; color:var(--muted); background:var(--canvas); white-space:nowrap; }
 .calendar-source .icon { width:16px; height:16px; }
@@ -61,6 +63,10 @@
 .calendar-time-layout>.time-grid.fixed-hours { height:auto; --time-row:calc(var(--hours) * var(--hour-height) + 16px); align-content:start; }
 .time-grid>.time-head,.time-grid>.day-head { position:sticky; top:0; z-index:12; background:var(--panel); }
 .time-grid>.day-head.is-today { background:var(--soft); }
+:root { --weekend-bg:#f2f3f5; }
+:root[data-appearance=night] { --weekend-bg:#252c36; }
+.time-grid>.day-head.is-weekend,.day-column.is-weekend,.all-day-cell.is-weekend,.month-cell.is-weekend,.month-weekdays>.is-weekend { background-color:var(--weekend-bg); }
+.time-grid>.day-head.is-weekend.is-today,.day-column.is-weekend.is-today,.all-day-cell.is-weekend.is-today,.month-cell.is-weekend.is-today { background-color:color-mix(in srgb,var(--weekend-bg) 70%,var(--soft)); }
 .time-grid>.time-head { left:0; z-index:14; }
 .time-grid>.time-axis { position:sticky; left:0; z-index:9; }
 .all-day-label,.all-day-cell { position:sticky; top:59px; z-index:11; max-height:110px; overflow:auto; border-bottom:1px solid var(--line); background:var(--panel); }
