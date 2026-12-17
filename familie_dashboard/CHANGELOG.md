@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.3.4
+
+- Echte Wetterdaten für den gespeicherten Wetterort über Open-Meteo, ohne API-Schlüssel.
+- Aktuelle Temperatur, stündliche Regenvorhersage und zehn Tage Temperatur- und Regenprognose.
+- Automatische Aktualisierung, sichtbarer Datenstand und gekennzeichnete veraltete Werte bei Verbindungsfehlern.
+
 ## 0.3.3
 
 - Installation aus dem Store korrigiert: Die Bauvorlage wird nicht mehr als zweite App erkannt.

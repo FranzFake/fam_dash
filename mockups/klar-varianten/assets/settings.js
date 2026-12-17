@@ -16,6 +16,7 @@ import { settingsForm, attachSettingsTabs, activateSettingsTab } from './setting
 import { initICloudConnection } from './icloud-connection.js';
 import { initWebUntisConnection } from './webuntis-connection.js';
 import { readPagePreferences, saveNoteSettings } from './page-settings.js';
+import { weatherQuery } from './data/weather-api.js';
 
 // A local touch-display lock. Real authorization remains with the server/HA.
 const INITIAL_PIN = '1234';
@@ -41,7 +42,7 @@ function render() {
     loadTimetableSettings(form).then(() => {
       if (form.isConnected && unlocked) {
         submit.disabled = false;
-        if (['#transit-settings', '#icloud-settings'].includes(location.hash)) $(location.hash)?.scrollIntoView({ block: 'start' });
+        if (['#transit-settings', '#icloud-settings', '#weather-settings'].includes(location.hash)) $(location.hash)?.scrollIntoView({ block: 'start' });
         if (location.hash === '#school-settings' || new URLSearchParams(location.search).has('kind')) focusTimetableSettings();
       }
     });
@@ -75,6 +76,8 @@ document.addEventListener('submit', event => {
   if (form.dataset.form !== 'settings-page') return;
   event.preventDefault(); if (!unlocked) return;
   const f = new FormData(form), raw = String(f.get('homeUrl')).trim();
+  try { weatherQuery(f.get('location')); }
+  catch (error) { activateSettingsTab(form, 'calendar'); form.elements.location.setCustomValidity(error.message); form.elements.location.reportValidity(); return; }
   if (raw && !safeUrl(raw)) { activateSettingsTab(form, 'general'); form.elements.homeUrl.setCustomValidity('Bitte eine gültige http(s)-Adresse oder einen relativen Pfad angeben.'); form.elements.homeUrl.reportValidity(); return; }
   const timetables = readTimetableSettings(form); if (!timetables) return;
   let transit;

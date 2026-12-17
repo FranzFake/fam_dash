@@ -29,6 +29,20 @@
 .weather-chart-detail { border-top:1px solid var(--line); padding:14px 0 0; }
 .weather-chart-detail .weather-chart-svg { height:184px; min-width:580px; }
 .weather-outlook-title { margin:20px 0 10px; font-size:13px; font-weight:650; }
+.weather-current>span:not(.high-low) { max-width:175px; }
+.weather-location { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.weather-current .weather-freshness { font-size:10px; }
+.weather-stale .weather-freshness,.weather-error { color:var(--coral-ink); }
+.weather-error { background:var(--coral-bg); padding:12px 14px; border-radius:9px; font-size:12px; margin-block:12px; }
+.weather-placeholder { display:flex; align-items:center; flex-wrap:wrap; gap:10px 20px; color:var(--muted); font-size:12px; min-height:64px; }
+.weather-placeholder a,.weather-actions a,.weather-source a { color:var(--accent); text-decoration:underline; text-underline-offset:3px; }
+.weather-placeholder a { padding-block:12px; }
+.weather-actions { display:flex; align-items:center; justify-content:space-between; gap:15px; margin-top:12px; font-size:12px; }
+.weather-actions a { display:inline-flex; align-items:center; min-height:44px; }
+.weather-source { color:var(--muted); font-size:10px; line-height:1.6; margin-top:12px; }
+.weather-dialog .forecast { overflow-x:auto; gap:18px; }
+.weather-dialog .forecast>div { flex-shrink:0; }
+.weather-missing { opacity:.25; }
 @media(max-width:1550px) { .weather-outlook>.weather-current { padding:0 18px; gap:10px; }.weather-outlook>.weather-current .high-low { display:none; }.weather-outlook .rain-widget { padding:0 16px; }.weather-outlook .rain-bars { display:none; }.weather-chart { padding-left:14px; } }
 @media(max-width:1100px) { .weather-outlook>.weather-current>span { display:none; }.weather-chart-legend { gap:9px; } }
 @media(max-width:750px) { .weather-outlook .rain-widget { display:inline-flex; min-width:80px; padding:0 10px; }.weather-outlook .rain-widget>.icon { display:none; }.weather-outlook .rain-widget strong { font-size:21px; }.weather-outlook .rain-widget small { font-size:9px; }.weather-chart { padding-left:10px; }.weather-chart-legend { display:none; } }

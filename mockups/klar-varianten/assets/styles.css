@@ -403,7 +403,7 @@ dialog form { display:grid; gap:16px; }
   .overview .weather-current,.wetterband .overview .weather-current { padding:0 14px; gap:8px; }
   .overview .weather-current>.icon { width:28px; height:28px; } .overview .weather-current>strong { font-size:29px; }
   .overview .weather-current>span,.rain-widget,.wetterband .overview>.forecast { display:none; }
-  .overview .weather-current::after { content:'Wetter · Beispiel'; font-size:9px; color:var(--muted); max-width:50px; line-height:1.5; }
+  .overview .weather-current::after { content:'Wetter'; font-size:9px; color:var(--muted); max-width:50px; line-height:1.5; }
   .calendar-toolbar { padding:9px; gap:8px; } .calendar-toolbar h2 { width:100%; margin:4px 0; }
   .calendar-paging { margin-right:auto; } .calendar-toolbar .today-button { padding:0 8px; }
   .view-switch .icon-button { width:36px; } .calendar-toolbar>.primary { display:inline-flex; width:44px; padding:0; }

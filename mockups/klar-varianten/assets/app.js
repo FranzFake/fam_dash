@@ -1,6 +1,6 @@
 import { store } from './data/store.js';
-import { getWeather } from './data/weather.js';
-import { rainForecast, weatherChart } from './weather-view.js';
+import { weatherFeed, initWeather } from './data/weather.js';
+import { weatherHeader, weatherDetails } from './weather-view.js';
 import { rewardCard } from './rewards-view.js';
 import { calendarReturn, rememberCalendar } from './calendar-return.js';
 import { today, dateObj, shift, week, label, timeNow, mins, validDate, monthShift } from './dates.js';
@@ -40,10 +40,8 @@ function navigation() {
   return sharedNavigation('calendar');
 }
 function clock() { return `<div class="clock-block"><time class="clock" data-clock>${timeNow()}</time><span>${label(today(), { weekday: 'short', day: 'numeric', month: 'long' })}</span></div>`; }
-function weatherCompact() { const w = getWeather(); return `<button class="weather-current" data-action="weather" title="Wettervorhersage öffnen">${icon('cloudSun')}<strong>${w.temperature}°</strong><span>${w.condition}<small>${esc(data().settings.location || 'Wetter')} · Beispiel</small></span><span class="high-low">${w.high}° <small>/ ${w.low}°</small></span></button>`; }
-function forecast() { return `<div class="forecast">${getWeather().forecast.map(h => `<div><span>${h.time}</span>${icon(h.icon)}<strong>${h.temperature}°</strong><small>${h.rain}%</small></div>`).join('')}</div>`; }
 function header() {
-  return `<header class="masthead"><div class="page-name"><h1>Familienkalender</h1><span>Familie · Oskar · Karl</span></div><div class="header-controls">${themeControls()}</div></header><section class="overview weather-outlook" aria-label="Uhrzeit und Wetter">${clock()}${weatherCompact()}${rainForecast()}${weatherChart()}</section>`;
+  return `<header class="masthead"><div class="page-name"><h1>Familienkalender</h1><span>Familie · Oskar · Karl</span></div><div class="header-controls">${themeControls()}</div></header><section class="overview weather-outlook" aria-label="Uhrzeit und Wetter">${clock()}${weatherHeader()}</section>`;
 }
 function rangeTitle() {
   const days = state.mode === 'rolling' ? rollingDates() : week(state.date);
@@ -143,7 +141,7 @@ function listDialog(type) {
   dialog(type === 'tasks' ? 'Aufgaben' : 'Einkaufsliste', `<div class="dialog-list">${data()[type].map(t => taskRow(t, type)).join('') || '<p class="empty-state">Liste ist leer.</p>'}</div><form data-form="list" data-type="${type}">${field('title', type === 'tasks' ? 'Neue Aufgabe' : 'Neuer Artikel', '', 'text', 'required maxlength="120" autofocus')}${type === 'tasks' ? `<label class="field">Zugeordnet zu<select name="person">${people.map(p => `<option value="${p.id}">${p.name}</option>`).join('')}</select></label>` : ''}<div class="form-actions">${btn('clear-done', 'Erledigte entfernen', type)}<button class="primary" type="submit">Hinzufügen</button></div></form>`);
 }
 function settings() { sharedSettings(); }
-function weatherDialog() { const w = getWeather(); dialog('Wetter · Beispieldaten', `<div class="weather-dialog">${weatherCompact()}<h3 class="weather-outlook-title">10-Tage-Vorhersage</h3>${weatherChart(true)}<h3 class="weather-outlook-title">Heute im Tagesverlauf</h3>${forecast()}<div class="weather-details"><span>Gefühlt <strong>${w.feelsLike}°</strong></span><span>Höchstwert <strong>${w.high}°</strong></span><span>Tiefstwert <strong>${w.low}°</strong></span><span>Sonnenuntergang <strong>${w.sunset}</strong></span></div><p class="hint">Noch keine Wetterquelle verbunden. Ort und Wetterdaten werden bei der Umsetzung angebunden.</p></div>`, true); }
+function weatherDialog() { dialog('Wetter', `<div data-weather-dialog>${weatherDetails()}</div>`, true); }
 
 document.addEventListener('click', event => {
   const t = event.target.closest('[data-action]'); if (!t) return;
@@ -166,6 +164,7 @@ document.addEventListener('click', event => {
   if (a === 'clear-done') { data()[id] = data()[id].filter(x => !x.done); persist(); render(); listDialog(id); }
   if (a === 'settings') settings();
   if (a === 'weather') weatherDialog();
+  if (a === 'weather-refresh') weatherFeed.load(data().settings.location, { force: true });
   if (a === 'home') { const url = safeUrl(data().settings.homeUrl); if (data().settings.homeUrl && url) window.open(url, '_blank', 'noopener,noreferrer'); else settings(); }
 });
 document.addEventListener('dblclick', event => { const col = event.target.closest('.day-column'); if (col && !event.target.closest('.event')) eventEditor('', col.dataset.date, col.dataset.calendar); });
@@ -196,6 +195,13 @@ window.addEventListener('icloud-events-changed', event => { if (event.detail?.da
 calendarFeed.init(visibleRange);
 window.addEventListener('family-data', render);
 window.addEventListener('family-settings', render);
+weatherFeed.subscribe(() => {
+  // Refresh only the weather: calendar scroll positions and open forms stay intact.
+  const overview = $('.weather-outlook'), details = $('[data-weather-dialog]');
+  if (overview) overview.innerHTML = clock() + weatherHeader();
+  if (details) details.innerHTML = weatherDetails();
+});
+initWeather(() => data().settings.location);
 const refreshLocalEventAccess = () => {
   const form = document.querySelector('form[data-form="event"]');
   if (!form || calendarCanWrite()) return;
