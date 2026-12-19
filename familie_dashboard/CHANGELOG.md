@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.3.6
+
+- Manuell aktivierter Nachtmodus bleibt bei Berührung, Seitenwechsel und Neuladen eingeschaltet.
+- Stärke der Nachtfarben in den allgemeinen Einstellungen mit Schieberegler und direkter Vorschau einstellbar.
+- Aufwecken nach automatischem Abdunkeln bei Inaktivität stellt den gewählten Tag-/Nachtmodus wieder her.
+
 ## 0.3.5
 
 - Samstag und Sonntag in allen Kalenderansichten dezent grau hinterlegt, einschließlich Ganztagsterminen und Nachtmodus.

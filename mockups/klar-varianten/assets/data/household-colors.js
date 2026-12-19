@@ -8,8 +8,8 @@ export function householdColors(value) {
   ]));
 }
 
-export function applyHouseholdColors(root, settings, theme) {
+export function applyHouseholdColors(root, settings, theme, surface) {
   for (const [id, color] of Object.entries(householdColors(settings?.householdColors))) {
-    for (const [part, value] of Object.entries(calendarPalette(color, theme))) root.style.setProperty(`--household-${id}-${part}`, value);
+    for (const [part, value] of Object.entries(calendarPalette(color, theme, surface))) root.style.setProperty(`--household-${id}-${part}`, value);
   }
 }

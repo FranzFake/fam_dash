@@ -11,13 +11,13 @@
   color:var(--ink); background:var(--canvas); font-synthesis:none;
 }
 :root[data-appearance=night] {
-  color-scheme:dark; --canvas:#10151e; --panel:#19212e; --ink:#dbe3ef; --muted:#a0adc0; --line:#2a3545;
-  --accent:#8ba9ff; --soft:#25344f; --family:#8bc9ad; --oskar:#9cbbff; --karl:#d0a8df;
+  color-scheme:dark; --canvas:var(--night-canvas,#10151e); --panel:var(--night-panel,#19212e); --ink:var(--night-ink,#dbe3ef); --muted:var(--night-muted,#a0adc0); --line:var(--night-line,#2a3545);
+  --accent:#8ba9ff; --soft:var(--night-soft,#25344f); --family:#8bc9ad; --oskar:#9cbbff; --karl:#d0a8df;
   --family-bg:#243d35; --oskar-bg:#273b60; --karl-bg:#402e4c;
-  --coral-bg:#422e2a; --coral-ink:#efb8a8; --blue-bg:#283952; --blue-ink:#bacfee;
-  --yellow-bg:#3b3524; --yellow-ink:#e2d1a0; --green-bg:#283c30; --green-ink:#b4d1bb;
-  --purple-bg:#382f48; --purple-ink:#d1bce8; --orange-bg:#423522; --orange-ink:#e7c291;
-  --pink-bg:#432d3a; --pink-ink:#e1b5cd;
+  --coral-bg:var(--night-coral-bg,#422e2a); --coral-ink:var(--night-coral-ink,#efb8a8); --blue-bg:var(--night-blue-bg,#283952); --blue-ink:var(--night-blue-ink,#bacfee);
+  --yellow-bg:var(--night-yellow-bg,#3b3524); --yellow-ink:var(--night-yellow-ink,#e2d1a0); --green-bg:var(--night-green-bg,#283c30); --green-ink:var(--night-green-ink,#b4d1bb);
+  --purple-bg:var(--night-purple-bg,#382f48); --purple-ink:var(--night-purple-ink,#d1bce8); --orange-bg:var(--night-orange-bg,#423522); --orange-ink:var(--night-orange-ink,#e7c291);
+  --pink-bg:var(--night-pink-bg,#432d3a); --pink-ink:var(--night-pink-ink,#e1b5cd);
 }
 :root.dimming { --duration:8s; }
 * { box-sizing:border-box; }
@@ -36,7 +36,7 @@ h1,h2,h3,p { margin:0; }
 .icon { width:21px; height:21px; flex-shrink:0; vertical-align:middle; }
 .icon-button { width:44px; height:44px; padding:0; flex-shrink:0; background:transparent; border-color:transparent; }
 .primary { background:var(--accent); color:#fff; border-color:transparent; }
-:root[data-appearance=night] .primary { background:#4c6dc5; color:#f7f9ff; }
+:root[data-appearance=night] .primary { background:var(--night-primary-bg,#4c6dc5); color:#f7f9ff; }
 .primary:hover { background:#254fcf; color:#fff; }
 .text-button { border:0; background:transparent; color:var(--muted); font-size:13px; }
 .skip { position:fixed; left:10px; top:-100px; z-index:600; background:var(--panel); padding:14px; }

@@ -17,6 +17,8 @@ import { initICloudConnection } from './icloud-connection.js';
 import { initWebUntisConnection } from './webuntis-connection.js';
 import { readPagePreferences, saveNoteSettings } from './page-settings.js';
 import { weatherQuery } from './data/weather-api.js';
+import { nightDarkness } from './data/appearance-preferences.js';
+import { attachNightAppearance } from './appearance-settings.js';
 
 // A local touch-display lock. Real authorization remains with the server/HA.
 const INITIAL_PIN = '1234';
@@ -38,11 +40,12 @@ function render() {
     attachSettingsTabs(form);
     attachCalendarColors(form);
     attachHouseholdColors(form);
+    attachNightAppearance(form);
     submit.disabled = true;
     loadTimetableSettings(form).then(() => {
       if (form.isConnected && unlocked) {
         submit.disabled = false;
-        if (['#transit-settings', '#icloud-settings', '#weather-settings'].includes(location.hash)) $(location.hash)?.scrollIntoView({ block: 'start' });
+        if (['#transit-settings', '#icloud-settings', '#weather-settings', '#appearance-settings'].includes(location.hash)) $(location.hash)?.scrollIntoView({ block: 'start' });
         if (location.hash === '#school-settings' || new URLSearchParams(location.search).has('kind')) focusTimetableSettings();
       }
     });
@@ -85,7 +88,7 @@ document.addEventListener('submit', event => {
   saveTimetableSettings(timetables);
   Object.assign(store.data.preferences, readPagePreferences(f));
   saveNoteSettings(form);
-  Object.assign(store.data.settings, { homeUrl:raw, location:String(f.get('location')).trim(), idle:Number(f.get('idle')), dim:Number(f.get('dim')), ...readCalendarSettings(f), householdColors:readHouseholdColors(f), ...transit });
+  Object.assign(store.data.settings, { homeUrl:raw, location:String(f.get('location')).trim(), idle:Number(f.get('idle')), dim:Number(f.get('dim')), nightDarkness:nightDarkness(f.get('nightDarkness')), ...readCalendarSettings(f), householdColors:readHouseholdColors(f), ...transit });
   const saved = store.save(); window.dispatchEvent(new Event('family-settings'));
   const message = saved ? 'Einstellungen gespeichert' : 'Nur für diese Sitzung gespeichert';
   $('#settings-save-status').textContent = message; toast(message);

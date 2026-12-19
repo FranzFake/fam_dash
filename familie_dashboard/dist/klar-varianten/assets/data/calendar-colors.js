@@ -19,9 +19,9 @@ function contrast(a, b) {
   return (Math.max(x, y) + .05) / (Math.min(x, y) + .05);
 }
 
-export function calendarPalette(color, mode = 'day') {
+export function calendarPalette(color, mode = 'day', surface) {
   const base = rgb(color), night = mode === 'night';
-  const background = rgb(hex(mix(rgb(night ? '#19212e' : '#ffffff'), base, night ? .22 : .11)));
+  const background = rgb(hex(mix(rgb(night && /^#[0-9a-f]{6}$/i.test(surface || '') ? surface : night ? '#19212e' : '#ffffff'), base, night ? .22 : .11)));
   const target = night ? [255, 255, 255] : [0, 0, 0];
   let ink = base;
   // Keep the selected hue while ensuring readable text, even for white/yellow.
@@ -29,8 +29,8 @@ export function calendarPalette(color, mode = 'day') {
   return { color, ink: hex(ink), bg: hex(background) };
 }
 
-export function applyCalendarColors(root, settings, theme) {
+export function applyCalendarColors(root, settings, theme, surface) {
   for (const [id, color] of Object.entries(calendarColors(settings?.calendarColors))) {
-    for (const [part, value] of Object.entries(calendarPalette(color, theme))) root.style.setProperty(`--calendar-${id}-${part}`, value);
+    for (const [part, value] of Object.entries(calendarPalette(color, theme, surface))) root.style.setProperty(`--calendar-${id}-${part}`, value);
   }
 }

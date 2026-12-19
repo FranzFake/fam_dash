@@ -8,6 +8,7 @@ import { transitSettingsSection } from './transit-settings.js';
 import { iCloudSettingsSection } from './icloud-settings.js';
 import { timetableSettingsSection } from './timetable-settings.js';
 import { notesSettings, viewPreference } from './page-settings.js';
+import { nightAppearanceFields } from './appearance-settings.js';
 
 const tabs = [['calendar','Kalender','calendar'],['school','Stundenpläne','school'],['notes','Notizen','notes'],['tasks','Aufgaben','tasks'],['household','Haushalt','dishes'],['shopping','Einkauf','shopping'],['transit','Unterwegs','transit'],['general','Allgemein','settings']];
 const panel = (title, symbol, content, id = '') => `<section class="settings-panel" ${id ? `id="${id}"` : ''}><div class="settings-panel-title">${icon(symbol)}<h2>${title}</h2></div>${content}</section>`;
@@ -22,7 +23,7 @@ export function settingsForm() {
     household: panel('Haushalt','dishes',householdColorFields(s),'household-settings'),
     shopping: panel('Einkauf','shopping',viewPreference('shoppingView','Standardansicht',[['categories','Kategorien'],['lists','Listen'],['market','Markt']],p.shoppingView) + '<p class="hint">Listen und Artikel werden auf der Einkaufsseite gepflegt.</p>'),
     transit: transitSettingsSection(s),
-    general: panel('Anzeige & Nachtmodus','dim',`<div class="field-row"><label class="field">Abdunkeln bei Inaktivität<select name="idle">${[[0,'Aus'],[1,'Nach 1 Minute'],[3,'Nach 3 Minuten'],[5,'Nach 5 Minuten'],[15,'Nach 15 Minuten']].map(([v,t]) => `<option value="${v}" ${Number(s.idle)===v?'selected':''}>${t}</option>`).join('')}</select></label><label class="field">Zusätzlich abdunkeln <output id="dim-value">${s.dim}%</output><input name="dim" type="range" min="15" max="60" step="5" value="${s.dim}"></label></div><p class="hint">Acht Sekunden Übergang. Die erste Berührung hellt das Display wieder auf.</p><button type="button" data-action="dim" class="text-button">${icon('dim')} Abdunkeln testen</button>`) + panel('Haussteuerung','home',field('homeUrl','Home-Assistant-Steuerung · Link',s.homeUrl,'text','placeholder="/lovelace/0"'))
+    general: panel('Nachtmodus','moon',nightAppearanceFields(s),'appearance-settings') + panel('Abdunkeln bei Inaktivität','dim',`<div class="field-row"><label class="field">Automatisch abdunkeln<select name="idle">${[[0,'Aus'],[1,'Nach 1 Minute'],[3,'Nach 3 Minuten'],[5,'Nach 5 Minuten'],[15,'Nach 15 Minuten']].map(([v,t]) => `<option value="${v}" ${Number(s.idle)===v?'selected':''}>${t}</option>`).join('')}</select></label><label class="field">Zusätzlich abdunkeln <output id="dim-value">${s.dim}%</output><input name="dim" type="range" min="15" max="60" step="5" value="${s.dim}"></label></div><p class="hint">Acht Sekunden Übergang. Die erste Berührung hebt das zusätzliche Abdunkeln auf. Ein eingeschalteter Nachtmodus bleibt aktiv.</p><button type="button" data-action="dim" class="text-button">${icon('dim')} Abdunkeln testen</button>`) + panel('Haussteuerung','home',field('homeUrl','Home-Assistant-Steuerung · Link',s.homeUrl,'text','placeholder="/lovelace/0"'))
   };
   return `<form data-form="settings-page" class="settings-page-form"><div class="settings-tabs" role="tablist" aria-label="Einstellungsbereiche">${tabs.map(([id,title,symbol]) => `<button type="button" role="tab" id="settings-tab-${id}" data-settings-tab="${id}" aria-controls="settings-panel-${id}" aria-selected="${id === 'calendar'}" tabindex="${id === 'calendar' ? 0 : -1}">${icon(symbol)}<span>${title}</span></button>`).join('')}</div><div class="settings-page-scroll"><div class="settings-intro"><span>${icon('check')} Entsperrt</span><p>Änderungen werden mit „Speichern“ übernommen.</p></div>${tabs.map(([id]) => `<div role="tabpanel" id="settings-panel-${id}" aria-labelledby="settings-tab-${id}" data-settings-panel="${id}" ${id === 'calendar' ? '' : 'hidden'}><div class="settings-panel-grid">${content[id]}</div></div>`).join('')}</div><footer class="settings-save-bar"><span id="settings-save-status" role="status">Lokal in diesem Browser gespeichert</span><div><a class="settings-cancel" href="./">Zum Kalender</a><button type="submit" class="primary">${icon('check')} Speichern</button></div></footer></form>`;
 }
@@ -40,7 +41,7 @@ export function activateSettingsTab(form, id, focus = false) {
 export function attachSettingsTabs(form) {
   const deepLink = () => {
     const hash = location.hash;
-    const id = hash === '#school-settings' || new URLSearchParams(location.search).has('kind') ? 'school' : hash === '#transit-settings' ? 'transit' : hash === '#household-settings' ? 'household' : 'calendar';
+    const id = hash === '#school-settings' || new URLSearchParams(location.search).has('kind') ? 'school' : hash === '#transit-settings' ? 'transit' : hash === '#household-settings' ? 'household' : hash === '#appearance-settings' ? 'general' : 'calendar';
     activateSettingsTab(form,id);
   };
   deepLink();

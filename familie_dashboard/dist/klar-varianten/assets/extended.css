@@ -26,7 +26,7 @@
 .weather-chart-value { fill:var(--temperature-ink); font-size:11px; font-weight:650; }
 .weather-chart-low-value { fill:var(--muted); font-size:11px; }
 .weather-chart { --temperature-line:#d18e27; --temperature-ink:#92611b; --rain-fill:#b7cff7; }
-:root[data-appearance=night] .weather-chart { --temperature-line:#efb75e; --temperature-ink:#f5c77e; --rain-fill:#36527d; }
+:root[data-appearance=night] .weather-chart { --temperature-line:#efb75e; --temperature-ink:#f5c77e; --rain-fill:var(--night-rain-fill,#36527d); }
 .weather-chart-detail { border-top:1px solid var(--line); padding:14px 0 0; }
 .weather-chart-detail .weather-chart-svg { height:184px; min-width:580px; }
 .weather-outlook-title { margin:20px 0 10px; font-size:13px; font-weight:650; }
@@ -64,7 +64,7 @@
 .time-grid>.time-head,.time-grid>.day-head { position:sticky; top:0; z-index:12; background:var(--panel); }
 .time-grid>.day-head.is-today { background:var(--soft); }
 :root { --weekend-bg:#f2f3f5; }
-:root[data-appearance=night] { --weekend-bg:#252c36; }
+:root[data-appearance=night] { --weekend-bg:var(--night-weekend-bg,#252c36); }
 .time-grid>.day-head.is-weekend,.day-column.is-weekend,.all-day-cell.is-weekend,.month-cell.is-weekend,.month-weekdays>.is-weekend { background-color:var(--weekend-bg); }
 .time-grid>.day-head.is-weekend.is-today,.day-column.is-weekend.is-today,.all-day-cell.is-weekend.is-today,.month-cell.is-weekend.is-today { background-color:color-mix(in srgb,var(--weekend-bg) 70%,var(--soft)); }
 .time-grid>.time-head { left:0; z-index:14; }
