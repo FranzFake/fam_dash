@@ -9,6 +9,7 @@ import { createGoogleTilesApi } from './google-tiles-api.mjs';
 import { loadServerEnvironment } from './server-secrets.mjs';
 import { createAppSettingsApi } from './app-settings-api.mjs';
 import { createOrganizerApi } from './organizer-api.mjs';
+import { createWasteApi } from './waste-api.mjs';
 import { openConnectionStore } from './connection-store.mjs';
 
 try { loadServerEnvironment(); }
@@ -18,18 +19,20 @@ const root = path.resolve(fileURLToPath(new URL('../mockups/', import.meta.url))
 const base = '/local/familie/';
 const port = Number(process.env.FAMILY_PORT || 3145);
 const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml' };
-const webuntis = createWebUntisApi();
-const icloud = createICloudApi();
+const connectionStore = await openConnectionStore(fileURLToPath(new URL('../.local/app-settings/', import.meta.url)));
+const webuntis = createWebUntisApi({connectionStore});
+const icloud = createICloudApi({connectionStore});
 const googleRoutes = createGoogleRoutesApi();
 const googleTiles = createGoogleTilesApi();
-const connectionStore = await openConnectionStore(fileURLToPath(new URL('../.local/app-settings/', import.meta.url)));
 const appSettings = createAppSettingsApi({connectionStore});
 const organizer = createOrganizerApi({connectionStore});
+const waste = createWasteApi({connectionStore,authorizeSettings:organizer.authorizeSettings,calendar:icloud});
 const server = http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url, 'http://localhost');
     if (await appSettings(req, res, url)) return;
     if (await organizer(req, res, url)) return;
+    if (await waste(req, res, url)) return;
     if (await webuntis(req, res, url)) return;
     if (await icloud(req, res, url)) return;
     if (await googleTiles(req, res, url)) return;
@@ -50,4 +53,7 @@ const server = http.createServer(async (req, res) => {
     res.end(await readFile(file));
   } catch { res.writeHead(404); res.end('Nicht gefunden'); }
 });
+let monitorTimer;
+server.once('listening',()=>{void icloud.reconnect();void webuntis.reconnect();void waste.reconnect();monitorTimer=setInterval(()=>{void icloud.reconnect();void webuntis.reconnect();void waste.reconnect();},15000);monitorTimer.unref();});
+server.once('close',()=>clearInterval(monitorTimer));
 server.listen(port, '127.0.0.1', () => console.log(`Familien-Dashboard: http://127.0.0.1:${port}${base}`));

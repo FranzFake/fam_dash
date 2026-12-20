@@ -9,18 +9,23 @@ import { iCloudSettingsSection } from './icloud-settings.js';
 import { timetableSettingsSection } from './timetable-settings.js';
 import { notesSettings, viewPreference } from './page-settings.js';
 import { nightAppearanceFields } from './appearance-settings.js';
+import { subjectColorFields } from './subject-color-settings.js';
+import { rewardEntrySettingsSection } from './reward-entry-settings.js';
+import { webUntisNoticeFields } from './webuntis-notice-settings.js';
+import { wasteSettingsSection } from './waste-settings.js';
 
-const tabs = [['calendar','Kalender','calendar'],['school','Stundenpläne','school'],['notes','Notizen','notes'],['tasks','Aufgaben','tasks'],['household','Haushalt','dishes'],['shopping','Einkauf','shopping'],['transit','Unterwegs','transit'],['general','Allgemein','settings']];
+const tabs = [['calendar','Kalender','calendar'],['school','Stundenpläne','school'],['notes','Notizen','notes'],['tasks','Aufgaben','tasks'],['household','Haushalt','dishes'],['rewards','Belohnungen','trophy'],['shopping','Einkauf','shopping'],['transit','Unterwegs','transit'],['general','Allgemein','settings']];
 const panel = (title, symbol, content, id = '') => `<section class="settings-panel" ${id ? `id="${id}"` : ''}><div class="settings-panel-title">${icon(symbol)}<h2>${title}</h2></div>${content}</section>`;
 
 export function settingsForm() {
   const s = store.data.settings, p = store.data.preferences;
   const content = {
     calendar: calendarAccessFields(s) + panel('Kalenderdarstellung','calendar',calendarSettingsFields(s) + calendarColorFields(s),'calendar-settings') + iCloudSettingsSection() + panel('Wetter','sun',field('location','Wetterstandort · Ort oder Postleitzahl',s.location,'text','maxlength="80" autocomplete="off"') + '<p class="hint">Aktuelle Werte, Regen und zehn Tage Vorhersage von Open-Meteo. Der erste gefundene Ort wird verwendet und im Dashboard angezeigt. Die Abfrage übermittelt den gespeicherten Suchort und die ermittelten Koordinaten an Open-Meteo. Aktualisierung alle 15 Minuten.</p>','weather-settings'),
-    school: `<section class="settings-panel settings-school" id="school-settings"><div class="settings-panel-title">${icon('school')}<h2>Stundenpläne</h2></div>${viewPreference('schoolStyle','Darstellung',[['atelier','Atelier'],['heft','Schulheft'],['kontrast','Kontrast']],p.schoolStyle)}${timetableSettingsSection()}</section>`,
+    school: webUntisNoticeFields() + `<section class="settings-panel settings-school" id="school-settings"><div class="settings-panel-title">${icon('school')}<h2>Stundenpläne</h2></div>${viewPreference('schoolStyle','Darstellung',[['atelier','Atelier'],['heft','Schulheft'],['kontrast','Kontrast']],p.schoolStyle)}${subjectColorFields()}${timetableSettingsSection()}</section>`,
     notes: notesSettings(),
     tasks: panel('Aufgaben','tasks',viewPreference('taskView','Standardansicht',[['board','Übersicht'],['people','Nach Personen'],['timeline','Zeitverlauf']],p.taskView) + '<p class="hint">Aufgaben, Personen und Fristen werden auf der Aufgabenseite gepflegt.</p>'),
-    household: panel('Haushalt','dishes',householdColorFields(s),'household-settings'),
+    household: panel('Haushalt','dishes',householdColorFields(s),'household-settings') + wasteSettingsSection(),
+    rewards: rewardEntrySettingsSection(),
     shopping: panel('Einkauf','shopping',viewPreference('shoppingView','Standardansicht',[['categories','Kategorien'],['lists','Listen'],['market','Markt']],p.shoppingView) + '<p class="hint">Listen und Artikel werden auf der Einkaufsseite gepflegt.</p>'),
     transit: transitSettingsSection(s),
     general: panel('Nachtmodus','moon',nightAppearanceFields(s),'appearance-settings') + panel('Abdunkeln bei Inaktivität','dim',`<div class="field-row"><label class="field">Automatisch abdunkeln<select name="idle">${[[0,'Aus'],[1,'Nach 1 Minute'],[3,'Nach 3 Minuten'],[5,'Nach 5 Minuten'],[15,'Nach 15 Minuten']].map(([v,t]) => `<option value="${v}" ${Number(s.idle)===v?'selected':''}>${t}</option>`).join('')}</select></label><label class="field">Zusätzlich abdunkeln <output id="dim-value">${s.dim}%</output><input name="dim" type="range" min="15" max="60" step="5" value="${s.dim}"></label></div><p class="hint">Acht Sekunden Übergang. Die erste Berührung hebt das zusätzliche Abdunkeln auf. Ein eingeschalteter Nachtmodus bleibt aktiv.</p><button type="button" data-action="dim" class="text-button">${icon('dim')} Abdunkeln testen</button>`) + panel('Haussteuerung','home',field('homeUrl','Home-Assistant-Steuerung · Link',s.homeUrl,'text','placeholder="/lovelace/0"'))
@@ -41,7 +46,7 @@ export function activateSettingsTab(form, id, focus = false) {
 export function attachSettingsTabs(form) {
   const deepLink = () => {
     const hash = location.hash;
-    const id = hash === '#school-settings' || new URLSearchParams(location.search).has('kind') ? 'school' : hash === '#transit-settings' ? 'transit' : hash === '#household-settings' ? 'household' : hash === '#appearance-settings' ? 'general' : 'calendar';
+    const id = hash === '#school-settings' || new URLSearchParams(location.search).has('kind') ? 'school' : hash === '#transit-settings' ? 'transit' : ['#household-settings','#waste-settings'].includes(hash) ? 'household' : hash === '#reward-entry-settings' ? 'rewards' : hash === '#appearance-settings' ? 'general' : 'calendar';
     activateSettingsTab(form,id);
   };
   deepLink();

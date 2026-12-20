@@ -8,11 +8,80 @@ import {openConnectionStore} from './connection-store.mjs';
 import {createAppSettingsApi} from './app-settings-api.mjs';
 import {createAppSettingsClient} from '../mockups/klar-varianten/assets/data/app-settings.js';
 import {validateAppSettings,mergeAppSettings,applyAppSettings,collectAppSettings,legacyAppSettings} from '../mockups/klar-varianten/assets/data/app-settings-schema.js';
+import {transitPreferences,arrivalLeadFor} from '../mockups/klar-varianten/assets/data/transit.js';
+import {transitSettingsSection,readTransitSettings} from '../mockups/klar-varianten/assets/transit-settings.js';
+import {newPeriod,resizePeriods,invalidPeriod} from '../mockups/klar-varianten/assets/data/timetable.js';
+import {usedTimetableSubjects} from '../mockups/klar-varianten/assets/data/timetable-subjects.js';
 
 const endpoint = '/local/familie/api/settings';
+
+test('used subjects combine both plans, historical names and draft entries without duplicate aliases',()=>{
+  const timetables={first:{lessons:[[{subject:'Mathe'},{subject:' Lernbereich Gesellschaftswissenschaften '},{subject:''}]]},second:{lessons:[[{subject:'Mathematik'},{subject:'Töpfern'}]]}};
+  assert.deepEqual(usedTimetableSubjects(timetables,['Französisch','GeWi'],['Töpfern','Robotik','  ']),['Französisch','GeWi','Mathematik','Robotik','Töpfern']);
+  assert.deepEqual(usedTimetableSubjects({},['Robotik'],[]),['Robotik'],'A previously saved subject remains selectable after its last lesson is removed');
+  assert.deepEqual(usedTimetableSubjects(),[],'Unused built-in subjects are not inserted into the catalog');
+});
+
+test('Flexible timetable rows support no breaks, leading breaks, gaps and twelve lessons without forced lunch breaks',()=>{
+  const periods=[{label:'1',start:'08:00',end:'08:45'},{label:'2',start:'09:00',end:'09:45'}];
+  const inserted=newPeriod(periods,1,true);
+  assert.deepEqual(inserted,{label:'Pause',start:'08:45',end:'09:00',break:true});
+  assert.equal(invalidPeriod([periods[0],inserted,periods[1]]),-1);
+  assert.deepEqual(newPeriod(periods,0,true),{label:'Pause',start:'07:45',end:'08:00',break:true});
+  assert.equal(newPeriod([periods[0],{...periods[1],start:'08:45'}],1,true).end,'');
+  const extended=resizePeriods(periods,12);
+  assert.equal(extended.length,12);assert.equal(extended.some(p=>p.break),false);assert.equal(invalidPeriod(extended),-1);
+  const lessons=extended.map(()=>Array.from({length:5},()=>({subject:'Mathematik',room:'101',teacher:''})));
+  for(const count of [1,8,12]) {
+    const values={timetables:{karl:{school:'Beispielschule',className:'Testklasse',periods:extended.slice(0,count),lessons:lessons.slice(0,count),manualConfigured:true}}};
+    assert.deepEqual(validateAppSettings(values),values);
+  }
+  assert.throws(()=>validateAppSettings({timetables:{karl:{school:'Beispielschule',className:'Testklasse',periods:[inserted],lessons:[]}}}));
+});
+
+test('A manually configured day without breaks remains unchanged across displays and server restart',async t=>{
+  const directory=await temporary(t),server=await listen(t,await openConnectionStore(directory));
+  const first=createAppSettingsClient({fetchImpl:server.fetchImpl});await first.initialize();
+  const periods=resizePeriods([{label:'1',start:'08:00',end:'08:45'}],8);
+  const values={timetables:{karl:{school:'Beispielschule',className:'Testklasse',periods,lessons:periods.map((p,i)=>Array.from({length:5},()=>({subject:'Fach '+(i+1),room:String(i+100),teacher:''}))),manualConfigured:true}}};
+  await first.save(values);
+  const second=createAppSettingsClient({fetchImpl:server.fetchImpl});await second.initialize();assert.deepEqual(second.values,values);
+  const reopened=await listen(t,await openConnectionStore(directory)),third=createAppSettingsClient({fetchImpl:reopened.fetchImpl});await third.initialize();assert.deepEqual(third.values,values);
+});
+
+test('Arrival standard inherits across calendars, keeps custom legacy leads and validates editable overrides',()=>{
+  const initial=transitPreferences();
+  assert.equal(arrivalLeadFor(initial,'family'),10);assert.equal(arrivalLeadFor(initial,'oskar'),10);
+  assert.deepEqual(transitPreferences({transit:initial}),initial);
+  const legacy=transitPreferences({transit:{arrivalLead:{oskar:20,karl:10}}});
+  assert.equal(legacy.arrivalLead.oskar,20);assert.equal(legacy.arrivalLead.karl,null);
+  legacy.arrivalLead.default=25;
+  assert.equal(arrivalLeadFor(legacy,'oskar'),20);assert.equal(arrivalLeadFor(legacy,'karl'),25);assert.equal(arrivalLeadFor(legacy,'family'),25);
+  const form=new FormData();
+  for(const [key,value] of Object.entries({transitOrigin:'Beispielweg 5, Teststadt',transitLeadDefault:25,transitLeadOskar:'',transitLeadKarl:0,transitBoardingBuffer:4})) form.set(key,value);
+  const values=readTransitSettings(form);
+  assert.deepEqual(values.transit.arrivalLead,{default:25,oskar:null,karl:0});assert.deepEqual(validateAppSettings(values),values);
+  assert.equal(arrivalLeadFor(transitPreferences(values),'oskar'),25);assert.equal(arrivalLeadFor(transitPreferences(values),'karl'),0);
+  const html=transitSettingsSection(values);
+  assert.match(html,/name="transitLeadDefault"[^>]+value="25"/);assert.match(html,/name="transitLeadOskar"[^>]+value=""/);
+  assert.ok(html.indexOf('name="transitBoardingBuffer"')<html.indexOf('name="transitLeadDefault"'));
+  for(const value of ['',-1,91,'1.5']) {form.set('transitLeadDefault',value);assert.throws(()=>readTransitSettings(form));}
+  assert.throws(()=>validateAppSettings({transit:{...values.transit,arrivalLead:{...values.transit.arrivalLead,default:null}}}));
+});
+
+test('Arrival standard is shared between displays and survives a backend restart',async t=>{
+  const directory=await temporary(t),connections=await openConnectionStore(directory),first=await listen(t,connections);
+  const a=createAppSettingsClient({fetchImpl:first.fetchImpl}),b=createAppSettingsClient({fetchImpl:first.fetchImpl});
+  await a.initialize();await b.initialize();
+  const values={transit:{origin:'Beispielweg 5, Teststadt',arrivalLead:{default:18,oskar:null,karl:5},boardingBuffer:4}};
+  await a.save(values);await b.refresh();assert.deepEqual(b.values,values);
+  const restarted=await listen(t,await openConnectionStore(directory)),c=createAppSettingsClient({fetchImpl:restarted.fetchImpl});
+  await c.initialize();assert.deepEqual(c.values,values);
+});
 const configuration = () => ({
   homeUrl:'/lovelace/home',location:'Teststadt',hourHeight:80,rollingDays:9,allowCalendarWrites:false,
-  idle:5,dim:40,nightDarkness:75,
+  idle:5,dim:40,nightDarkness:75,nightSurface:'gray',nightGray:25,timetableSubjects:['Mathematik','Robotik'],
+  subjectColors:{mathematik:'#ee33aa',robotik:'#123456'},
   calendarColors:{family:'#123456',oskar:'#456789',karl:'#789abc'},
   householdColors:{claudia:'#102030',marco:'#203040',oskar:'#304050',karl:'#405060'},
   transit:{origin:'Beispielweg 42, Teststadt',arrivalLead:{oskar:12,karl:8},boardingBuffer:4},
@@ -49,6 +118,8 @@ test('shared schema covers every settings section without accepting secrets or o
   for (const invalid of [
     {apiKey:'fabricated'}, {notes:[]}, {homeUrl:'javascript:alert(1)'},{homeUrl:'https://name:password@example.invalid'},
     {hourHeight:31},{hourHeight:129},{rollingDays:1},{allowCalendarWrites:'true'}, {idle:2},{dim:14},
+    {nightSurface:'unknown'},{nightGray:-1},{nightGray:101},{nightGray:1.5},{nightGray:'25'},
+    {timetableSubjects:'Mathematik'},{timetableSubjects:['']},{timetableSubjects:['x'.repeat(101)]},{timetableSubjects:Array(501).fill('Fach')},
     {calendarColors:{family:'red'}},{preferences:{taskView:'unknown'}},{preferences:{secret:'fabricated'}},
     {timetables:{other:values.timetables.karl}},
     {timetables:{karl:{...values.timetables.karl,periods:[{label:'1',start:'09:00',end:'08:00'}]}}},

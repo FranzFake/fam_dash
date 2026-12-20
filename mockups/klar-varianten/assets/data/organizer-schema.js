@@ -24,6 +24,11 @@ export function validateRecord(kind, v) {
     if (!Number.isInteger(v.goal) || v.goal < 1 || v.goal > 100) throw invalid();
     return {...common,name:text(v.name,60,true),verb:text(v.verb,60,true),icon:choice(v.icon,['dishes','laundry','trash','check']),goal:v.goal};
   }
+  if (kind === 'categories') return {...common,name:text(v.name,50,true),color:choice(v.color,['green','blue','orange','purple','pink']),icon:choice(v.icon,['shopping','drop','tools','home'])};
+  if (kind === 'shopping') {
+    if (!recordKey(v.category)) throw invalid();
+    return {...common,title:text(v.title,120,true),quantity:text(v.quantity || '',50),category:v.category,priority:boolean(v.priority ?? false),done:boolean(v.done)};
+  }
   throw invalid();
 }
 export function validateEntry(v) {
@@ -36,13 +41,21 @@ export const defaultActivities = () => [
   {id:'laundry',name:'Wäsche',verb:'gewaschen',icon:'laundry',goal:12},
   {id:'trash',name:'Müll',verb:'rausgebracht',icon:'trash',goal:16}
 ];
+export const defaultCategories = () => [
+  {id:'supermarkt',name:'Supermarkt',color:'green',icon:'shopping'},
+  {id:'drogerie',name:'Drogerie',color:'blue',icon:'drop'},
+  {id:'baumarkt',name:'Baumarkt',color:'orange',icon:'tools'}
+];
+export const emptyOrganizer = () => ({apiVersion:1,revision:0,data:{notes:[],tasks:[],activities:defaultActivities().map(a => ({...a,_version:1})),entries:[],shopping:[],categories:defaultCategories().map(c => ({...c,_version:1}))}});
 export function validateOrganizer(v, versions = false) {
   if (!object(v)) throw invalid();
   const result = {};
-  for (const [kind,max] of [['notes',1000],['tasks',2000],['activities',100],['entries',50000]]) {
-    if (!Array.isArray(v[kind]) || v[kind].length > max) throw invalid();
+  for (const [kind,max] of [['notes',1000],['tasks',2000],['activities',100],['entries',50000],['shopping',5000],['categories',100]]) {
+    // Upgrade existing central storage without importing anything from a device.
+    const records = v[kind] === undefined ? (kind === 'shopping' ? [] : kind === 'categories' ? defaultCategories().map(c => ({...c,_version:1})) : undefined) : v[kind];
+    if (!Array.isArray(records) || records.length > max) throw invalid();
     const keys = new Set();
-    result[kind] = v[kind].map(record => {
+    result[kind] = records.map(record => {
       const value = kind === 'entries' ? validateEntry(record) : validateRecord(kind,record), key = kind === 'entries' ? entryKey(value) : value.id;
       if (keys.has(key)) throw invalid(); keys.add(key);
       if (versions && kind !== 'entries') {
@@ -53,6 +66,7 @@ export function validateOrganizer(v, versions = false) {
     });
   }
   if (!result.activities.length || result.entries.some(e => !result.activities.some(a => a.id === e.activity))) throw invalid();
+  if (!result.categories.length || result.shopping.some(i => !result.categories.some(c => c.id === i.category))) throw invalid();
   return result;
 }
 export function organizerSnapshot(v) {

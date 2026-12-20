@@ -1,3 +1,4 @@
+@import url('./waste.css');
 /* Compact calendar and organizer studies. Shared palette follows day/night mode. */
 .weather-outlook { min-height:90px; padding-block:10px; }
 .weather-outlook .clock-block,.weather-outlook>.weather-current { flex-shrink:0; }
@@ -58,7 +59,7 @@ dialog:has([data-weather-radar]) { width:min(960px,calc(100vw - 32px)); }
 .rain-radar h3 { display:flex; align-items:center; gap:8px; font-size:17px; margin:0 0 4px; }
 .rain-radar header p { margin:0; color:var(--muted); font-size:12px; }
 .rain-radar header button { min-width:44px; min-height:44px; }
-.rain-radar-map { height:clamp(240px,35dvh,380px); border-radius:12px; background:var(--canvas); isolation:isolate; }
+.rain-radar-map { height:35vh; min-height:240px; max-height:380px; height:clamp(240px,35dvh,380px); border-radius:12px; background:var(--canvas); isolation:isolate; }
 .rain-radar .leaflet-control-zoom a { width:44px; height:44px; line-height:44px; background:var(--panel); color:var(--ink); }
 .rain-radar .leaflet-control-attribution { font-size:10px; }
 .rain-radar-status { min-height:22px; font-size:12px; color:var(--muted); margin:10px 0 4px; }
@@ -90,8 +91,8 @@ dialog:has([data-weather-radar]) { width:min(960px,calc(100vw - 32px)); }
 .calendar-time-layout>.time-grid.fixed-hours { height:auto; --time-row:calc(var(--hours) * var(--hour-height) + 16px); align-content:start; }
 .time-grid>.time-head,.time-grid>.day-head { position:sticky; top:0; z-index:12; background:var(--panel); }
 .time-grid>.day-head.is-today { background:var(--soft); }
-:root { --weekend-bg:#f2f3f5; }
-:root[data-appearance=night] { --weekend-bg:var(--night-weekend-bg,#252c36); }
+:root { --weekend-bg:color-mix(in srgb,#f2f3f5 45%,var(--panel)); }
+:root[data-appearance=night] { --weekend-bg:color-mix(in srgb,var(--night-weekend-bg,#252c36) 45%,var(--panel)); }
 .time-grid>.day-head.is-weekend,.day-column.is-weekend,.all-day-cell.is-weekend,.month-cell.is-weekend,.month-weekdays>.is-weekend { background-color:var(--weekend-bg); }
 .time-grid>.day-head.is-weekend.is-today,.day-column.is-weekend.is-today,.all-day-cell.is-weekend.is-today,.month-cell.is-weekend.is-today { background-color:color-mix(in srgb,var(--weekend-bg) 70%,var(--soft)); }
 .time-grid>.time-head { left:0; z-index:14; }
@@ -533,3 +534,14 @@ dialog.notice-focus { width:min(850px,calc(100vw - 48px)); padding:56px 70px 44p
 }
 
 .app-content-status{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);z-index:10000;max-width:min(680px,85vw);margin:0;padding:10px 18px;border:1px solid #b47622;border-radius:12px;background:#fff0d5;color:#663d08;font-size:14px;box-shadow:0 3px 18px #0002}.app-content-status[hidden]{display:none}
+
+/* One subject palette for manual lessons and confirmed personal WebUntis courses. */
+.school-table .lesson{background:var(--subject-bg);color:var(--subject-ink)}
+.school-style-kontrast .school-table .lesson,.school-style-kontrast .school-course.course-active{background:var(--subject-contrast);color:var(--subject-on-contrast,#fff);border-color:var(--subject-contrast)}
+.school-style-kontrast .school-table .free-lesson{color:var(--muted)}
+.school-table .lesson.cancelled{background:var(--coral-bg);color:var(--coral-ink)}
+
+.school-day-title{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:3px 6px;font-size:12px;font-weight:650;line-height:1.2}
+.school-day-date{display:block;font-size:10px;font-weight:400;line-height:1.2}
+.school-today-badge{display:inline-block;padding:3px 6px;border-radius:6px;background:var(--accent);color:var(--panel);font-size:9px;font-weight:700;line-height:1;letter-spacing:.1px}
+.school-table thead th.is-today,.school-live-head.is-today{background:var(--soft);color:var(--accent);box-shadow:inset 0 -3px var(--accent)}

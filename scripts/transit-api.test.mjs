@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { berlinInstant, assessJourney, findLocations, findJourneys } from '../mockups/klar-varianten/assets/data/transit-api.js';
+import { berlinInstant, assessJourney, findLocations, findJourneys, findJourneyPage } from '../mockups/klar-varianten/assets/data/transit-api.js';
 
 test('Berlin calendar time handles winter, summer, midnight, invalid dates and both DST transitions', () => {
   assert.equal(new Date(berlinInstant('2027-01-06','16:00')).toISOString(),'2027-01-06T15:00:00.000Z');
@@ -51,4 +51,23 @@ test('The keyless adapter bounds requests, omits credentials and uses confirmed 
     assert.equal(calls[1].url.searchParams.get('arrival'),'2027-01-06T14:40:00.000Z');
     for(const call of calls){assert.equal(call.options.credentials,'omit');assert.equal(call.options.referrerPolicy,'no-referrer');}
   } finally { globalThis.fetch=original; }
+});
+
+test('BVG pagination passes opaque cursors without arrival/departure and keeps cancellation filtering',async()=>{
+  const original=globalThis.fetch,calls=[],stop={type:'stop',id:'test-stop'};
+  globalThis.fetch=async(url,options)=>{
+    calls.push({url:new URL(url),options});
+    const cancelled=journey();cancelled.legs[0].cancelled=true;
+    return Response.json({journeys:[cancelled,journey()],earlierRef:'before + & / =',laterRef:'after + & / ='});
+  };
+  try {
+    for (const direction of ['earlier','later']) {
+      const token='cursor + & / =',page=await findJourneyPage(stop,stop,berlinInstant('2027-01-06','16:00'),3,undefined,5,{[direction+'Than']:token});
+      const params=calls.at(-1).url.searchParams;
+      assert.equal(params.get(direction+'Than'),token);assert.equal(params.has('arrival'),false);assert.equal(params.has('departure'),false);
+      assert.equal(page.journeys.length,1);assert.equal(page.earlierRef,'before + & / =');assert.equal(page.laterRef,'after + & / =');
+    }
+    await assert.rejects(findJourneyPage(stop,stop,0,3,undefined,5,{earlierThan:'a',laterThan:'b'}),/Suchrichtung/);
+    assert.equal(calls.length,2);
+  } finally {globalThis.fetch=original;}
 });

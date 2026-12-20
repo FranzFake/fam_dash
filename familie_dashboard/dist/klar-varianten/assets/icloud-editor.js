@@ -11,7 +11,7 @@ export function editICloudEvent(event, date, calendar = 'family') {
   if (!calendarCanWrite() || event?.readOnly) {
     selected = null;
     if (!event) { toast('Der Kalender ist im Lesemodus. Bearbeiten unter Einstellungen → Kalender freigeben.'); return; }
-    const reason = event.invitation ? 'Einladung · Bitte in iCloud bearbeiten.' : event.readOnly ? 'Dieser Kalender ist nur zum Lesen freigegeben.' : undefined;
+    const reason = event.managedBy==='waste' ? 'Automatischer Mülltermin · Anpassen unter Einstellungen → Haushalt → Müllabfuhr.' : event.invitation ? 'Einladung · Bitte in iCloud bearbeiten.' : event.readOnly ? 'Dieser Kalender ist nur zum Lesen freigegeben.' : undefined;
     showCalendarEvent(event, reason); return;
   }
   const status = currentICloudStatus();

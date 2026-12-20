@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { googleRouteView, googleRouteSidebar, googleRouteDetails, googleRouteSidebarError } from '../mockups/klar-varianten/assets/google-route-view.js';
-import { eventRouteDeadline, findEventRoute, googleMapsRoute } from '../mockups/klar-varianten/assets/data/event-route.js';
+import { eventRouteDeadline, findEventRoute, findEventRoutePage, googleMapsRoute } from '../mockups/klar-varianten/assets/data/event-route.js';
 import { transitBadge, transitProduct } from '../mockups/klar-varianten/assets/transit-badges.js';
 import { eventRouteDetails, eventRouteView } from '../mockups/klar-varianten/assets/event-route-view.js';
 import { placeRouteLabels } from '../mockups/klar-varianten/assets/google-route-label-layout.js';
@@ -10,6 +10,37 @@ const prefs = {arrivalLead:{oskar:20,karl:5},boardingBuffer:3};
 const event = {origin:'Start Berlin',destination:'Sporthalle Berlin',date:'2099-01-06',time:'16:00',calendar:'oskar'};
 const ts = t => `2099-01-06T${t}:00+01:00`;
 const trip = (line,extra={}) => ({legs:[{departure:ts('15:00'),arrival:ts('15:25'),origin:{name:'Start'},destination:{name:'Ziel'},line:{name:line},...extra}]});
+
+test('BVG earlier/later reuses resolved addresses, flags late arrivals and preserves a page if no reachable results remain',async()=>{
+  const original=globalThis.fetch,calls=[],base={journeys:[trip('S1')],origin:{type:'stop',id:'start'},destination:{type:'stop',id:'end'},deadline:Date.parse(ts('15:40')),lead:20,buffer:3,earlierRef:'before',laterRef:'after'};
+  let values=[trip('S2',{departure:ts('15:30'),arrival:ts('15:55')}),trip('S2',{departure:ts('15:30'),arrival:ts('15:55')}),trip('S3',{cancelled:true}),trip('S4',{departure:'2000-01-01T12:00:00Z'}),{legs:[...trip('S5').legs,...trip('U1',{departure:ts('15:20')}).legs]}];
+  globalThis.fetch=async url=>{calls.push(new URL(url));return Response.json({journeys:values,earlierRef:'before-2',laterRef:'after-2'});};
+  try {
+    const next=await findEventRoutePage(base,'later');
+    assert.equal(calls.length,1);assert.equal(calls[0].pathname,'/journeys');assert.equal(calls[0].searchParams.get('laterThan'),'after');
+    assert.equal(next.journeys.length,1);assert.equal(next.laterRef,'after-2');assert.equal(next.deadline,base.deadline);
+    const html=eventRouteView(next);
+    assert.match(html,/Ankunft nach gewünschtem Vorlauf/);assert.doesNotMatch(html,/Alle angezeigten Fahrten erreichen/);
+    assert.ok(html.indexOf('data-id="earlier"')<html.indexOf('class="event-route-choice-list"'));
+    assert.ok(html.indexOf('data-id="later"')>html.indexOf('data-action="event-route-select"'));
+    values=[];
+    const empty=await findEventRoutePage(next,'earlier');
+    assert.equal(empty.journeys,next.journeys);assert.equal(empty.earlierRef,null);assert.match(empty.pageMessage,/Keine weiteren/);
+    await assert.rejects(findEventRoutePage(next,'invalid'),/Suchrichtung/);
+    const controller=new AbortController();controller.abort();
+    await assert.rejects(findEventRoutePage(base,'earlier',controller.signal),{name:'AbortError'});
+  } finally {globalThis.fetch=original;}
+});
+
+test('Scheduled Google routes show predicted departure, arrival, global lead and Loslaufpuffer for either transport mode',()=>{
+  const result={mode:'driving',updatedAt:Date.now(),requestedArrival:ts('15:50'),departureTime:ts('15:20'),buffer:4,lead:10,routes:[{durationSeconds:1800,distanceMeters:10000}]};
+  let html=googleRouteSidebar(result);
+  assert.match(html,/Losgehen/);assert.match(html,/15:16/);assert.match(html,/15:50/);assert.match(html,/Verkehrsprognose/);assert.match(html,/10 Min. vor Terminbeginn/);
+  assert.doesNotMatch(html,/Fahrt ab jetzt|Abrufzeit/);
+  const late=googleRouteDetails({...result,routes:[{durationSeconds:3600}]});assert.match(late,/Ankunft nach dem gewünschten Vorlauf/);
+  html=googleRouteDetails({...result,mode:'transit',routes:[{durationSeconds:1800,steps:[{mode:'WALK',durationSeconds:300},{mode:'TRANSIT',transit:{departure:ts('15:25'),arrival:ts('15:45'),line:{name:'U1'}}},{mode:'WALK',durationSeconds:180}]}]});
+  assert.match(html,/15:16/);assert.match(html,/15:48/);assert.match(html,/google-route-transit-steps/);
+});
 
 test('Map labels avoid all parallel and crossing route lines, each other and map controls',()=>{
   const paths=[[[300,30],[300,570]],[[320,30],[320,570]],[[20,300],[780,300]]].map(path=>path.map(([x,y])=>({x,y})));

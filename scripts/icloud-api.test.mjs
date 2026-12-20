@@ -25,10 +25,10 @@ const eventValue = { title: 'Neu & <wichtig>', startDate: '2027-01-06', endDate:
 const escapeXml = value => value.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
 const ms = body => `<?xml version="1.0"?><d:multistatus xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav">${body}</d:multistatus>`;
 const row = (href, properties) => `<d:response><d:href>${href}</d:href><d:propstat><d:prop>${properties}</d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>`;
-function fixture({ readOnly = false, external = false } = {}) {
-  const calls = [], objects = new Map([[base + 'a/series.ics', { ics: series, etag: '"v1"' }]]);
-  let conflict = false, failReport = false, expired = false;
-  const api = createICloudApi({ fetchImpl: async (url, options) => {
+function fixture({ readOnly = false, external = false, connectionStore = null, sharedObjects = null } = {}) {
+  const calls = [], objects = sharedObjects || new Map([[base + 'a/series.ics', { ics: series, etag: '"v1"' }]]);
+  let conflict = false, failReport = false, expired = false, loseWrite = false;
+  const api = createICloudApi({ connectionStore, fetchImpl: async (url, options) => {
     calls.push({ url, ...options }); const method = options.method;
     const reply = (body, status = 207, etag) => new Response(body, { status, headers: etag ? { ETag: etag } : {} });
     if (method === 'PROPFIND') {
@@ -45,12 +45,14 @@ function fixture({ readOnly = false, external = false } = {}) {
     if (method === 'GET') return current ? reply(current.ics, 200, current.etag) : reply('', 404);
     if (method === 'PUT') {
       if (conflict || (current && options.headers['If-Match'] !== current.etag) || (!current && options.headers['If-None-Match'] !== '*')) return reply('', 412);
-      const etag = '"v' + (Number(current?.etag.match(/\d+/)?.[0] || 0) + 1) + '"'; objects.set(url, { ics: options.body, etag }); return reply(null, current ? 204 : 201, etag);
+      const etag = '"v' + (Number(current?.etag.match(/\d+/)?.[0] || 0) + 1) + '"'; objects.set(url, { ics: options.body, etag });
+      if(loseWrite){loseWrite=false;throw Object.assign(Error('Lost response after write'),{code:'ETIMEDOUT'});}
+      return reply(null, current ? 204 : 201, etag);
     }
     if (method === 'DELETE') { if (options.headers['If-Match'] !== current?.etag) return reply('', 412); objects.delete(url); return reply(null, 204); }
     throw Error('Unexpected mock request');
   } });
-  return { api, calls, objects, conflict: () => conflict = true, fail: () => failReport = true, expire: () => expired = true };
+  return { api, calls, objects, conflict: () => conflict = true, fail: () => failReport = true, expire: () => expired = true, loseNextWrite:()=>loseWrite=true };
 }
 async function request(api, route, value, options = {}) {
   const req = Readable.from(value === undefined ? [] : [Buffer.from(JSON.stringify(value))]);
@@ -182,4 +184,57 @@ test('revoked credentials invalidate the session and allow a new login without e
   const response = await request(api, range); assert.equal(response.status, 401); assert.ok(!response.raw.includes('private authentication'));
   const status = (await request(api, '/status')).value;
   assert.equal(status.connected, false); assert.equal(status.configured, false);
+});
+
+const wasteInput=(overrides={})=>({owner:'fixture-installation',from:'2027-01-04',to:'2027-03-06',retainBins:[],events:[{key:'rest-2027-01-06',bin:'rest',event:{title:'Restmülltonne rausstellen',startDate:'2027-01-05',endDate:'2027-01-05',startTime:'20:00',endTime:'20:15',allDay:false,location:'',description:'Automatic fixture reminder'}}],...overrides});
+test('automatic waste reminders use stable iCloud identities, preserve other events and update without duplicates',async()=>{
+  const {api,calls,objects}=fixture();await connect(api);
+  const first=await api.syncWasteCalendar(wasteInput());assert.equal(first.created,1);assert.equal(objects.size,2);
+  const writes=()=>calls.filter(call=>['PUT','DELETE'].includes(call.method));
+  assert.ok(writes().every(call=>call.url.startsWith(base+'a/')));
+  const created=writes()[0],uid=parseCalendar(created.body).getFirstSubcomponent('vevent').getFirstPropertyValue('uid');
+  await api.syncWasteCalendar(wasteInput());assert.equal(writes().length,1);
+  const changed=wasteInput();Object.assign(changed.events[0].event,{startTime:'21:10',endTime:'21:40',title:'Neue Erinnerung'});
+  assert.equal((await api.syncWasteCalendar(changed)).updated,1);assert.equal(objects.size,2);
+  assert.equal(parseCalendar(objects.get(created.url).ics).getFirstSubcomponent('vevent').getFirstPropertyValue('uid'),uid);
+  let events=(await request(api,range)).value.events;const managed=events.find(event=>event.managedBy==='waste');
+  assert.equal(managed.title,'Neue Erinnerung');assert.equal(managed.readOnly,true);assert.equal(managed.canDelete,false);
+  assert.equal((await request(api,'/events/delete',{id:managed.id,version:managed.version})).status,403);
+  assert.equal(objects.get(base+'a/series.ics').ics,series);
+  await api.syncWasteCalendar(wasteInput({events:[],retainBins:['rest']}));assert.equal(objects.size,2);
+  assert.equal((await api.syncWasteCalendar(wasteInput({events:[]}))).removed,1);assert.equal(objects.size,1);
+});
+
+test('shifted waste collections remove only their former generated reminder and preserve past reminders',async()=>{
+  const {api,objects}=fixture();await connect(api);await api.syncWasteCalendar(wasteInput());
+  const changed=wasteInput();changed.events[0].key='rest-2027-01-07';changed.events[0].event.startDate=changed.events[0].event.endDate='2027-01-06';
+  const result=await api.syncWasteCalendar(changed);assert.equal(result.created,1);assert.equal(result.removed,1);assert.equal(objects.size,2);
+  await api.syncWasteCalendar(wasteInput({from:'2027-01-07',events:[]}));assert.equal(objects.size,2,'Past reminders must remain');
+  await api.syncWasteCalendar(wasteInput({owner:'different-installation',events:[]}));assert.equal(objects.size,2,'Only this installation owns its reminders');
+  const old=[...objects.entries()].find(([url])=>url.includes('fd-waste-'));
+  const rescheduled=wasteInput({from:'2027-01-07'});rescheduled.events[0].key='rest-2027-01-07';rescheduled.events[0].event.startDate=rescheduled.events[0].event.endDate='2027-01-07';
+  await api.syncWasteCalendar(rescheduled);assert.equal(objects.get(old[0]).ics,old[1].ics,'Changing the schedule must not move an already past reminder');
+});
+
+test('waste sync honors read-only calendars, config races and conditional writes',async()=>{
+  const readOnly=fixture({readOnly:true});await connect(readOnly.api);
+  await assert.rejects(readOnly.api.syncWasteCalendar(wasteInput()),error=>error.status===403);
+  assert.ok(!readOnly.calls.some(call=>['PUT','DELETE'].includes(call.method)));
+  const f=fixture();await connect(f.api);
+  await assert.rejects(f.api.syncWasteCalendar(wasteInput({isCurrent:()=>false})),error=>error.status===409);
+  assert.equal(f.objects.size,1);
+  await f.api.syncWasteCalendar(wasteInput());
+  f.conflict();const changed=wasteInput();changed.events[0].event.title='Conflict fixture';
+  await assert.rejects(f.api.syncWasteCalendar(changed),error=>error.status===409);
+  assert.equal(f.objects.size,2);
+});
+
+test('automatic waste reminders recover from a lost write response and a server restart without duplication',async()=>{
+  const records=new Map(),connectionStore={get:key=>structuredClone(records.get(key)||null),set:async(key,value)=>records.set(key,structuredClone(value)),delete:async key=>records.delete(key)};
+  const first=fixture({connectionStore});await connect(first.api);first.loseNextWrite();
+  await assert.rejects(first.api.syncWasteCalendar(wasteInput()),error=>error.status===502);assert.equal(first.objects.size,2);
+  await first.api.syncWasteCalendar(wasteInput());assert.equal(first.calls.filter(call=>call.method==='PUT').length,1);
+  const second=fixture({connectionStore,sharedObjects:first.objects});await second.api.reconnect();
+  const result=await second.api.syncWasteCalendar(wasteInput());assert.equal(result.created,0);assert.equal(result.updated,0);assert.equal(second.objects.size,2);
+  assert.equal(second.calls.filter(call=>['PUT','DELETE'].includes(call.method)).length,0);
 });

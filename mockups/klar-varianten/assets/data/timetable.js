@@ -8,10 +8,19 @@ export function resizePeriods(source, count) {
   const plus = (time, amount) => { const n = mins(time) + amount; return String(Math.floor(n / 60)).padStart(2, '0') + ':' + String(n % 60).padStart(2, '0'); };
   while (found < count) {
     let last = result.at(-1)?.end || '07:55';
-    if (found === 6 && !result.some(v => v.label === 'Mittagspause')) { result.push({ label: 'Mittagspause', start: last, end: plus(last, 30), break: true }); last = plus(last, 25); }
     const start = plus(last, 5); result.push({ label: String(++found), start, end: plus(start, 45) });
   }
   return result;
+}
+
+export function newPeriod(periods, index = periods.length, isBreak = false) {
+  const previous = periods[index-1], next = periods[index], duration = isBreak ? 15 : 45;
+  const validTime = value => /^([01]\d|2[0-3]):[0-5]\d$/.test(value || '');
+  const start = validTime(previous?.end) ? mins(previous.end) : validTime(next?.start) ? Math.max(0,mins(next.start)-duration) : 8*60;
+  const limit = validTime(next?.start) ? mins(next.start) : 24*60-1;
+  const end = Math.min(start+duration,limit);
+  const time = value => String(Math.floor(value/60)).padStart(2,'0')+':'+String(value%60).padStart(2,'0');
+  return {label:isBreak ? 'Pause' : String(periods.slice(0,index).filter(p=>!p.break).length+1),start:time(start),end:end>start ? time(end) : '',...(isBreak ? {break:true} : {})};
 }
 
 export function invalidPeriod(periods) {

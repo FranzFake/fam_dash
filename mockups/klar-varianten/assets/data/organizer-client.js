@@ -1,22 +1,25 @@
 import { apiPath } from './api-path.js';
-import { organizerSnapshot, defaultActivities } from './organizer-schema.js';
+import { organizerSnapshot, emptyOrganizer } from './organizer-schema.js';
 import { recordId } from './record-id.js';
 
-export function createOrganizerClient({fetchImpl = globalThis.fetch,cached = null,onChange = () => {},onStatus = () => {},timeout = 8000} = {}) {
-  let snapshot = cached ? organizerSnapshot(cached) : {apiVersion:1,revision:0,data:{notes:[],tasks:[],activities:defaultActivities().map(a => ({...a,_version:1})),entries:[]}}, available = false, error = '', refreshing;
+export function createOrganizerClient({fetchImpl = globalThis.fetch,onChange = () => {},onStatus = () => {},timeout = 8000} = {}) {
+  // Content always starts with a full server read, never a device snapshot or import.
+  let snapshot = emptyOrganizer(), confirmed = false, accepted = 0, available = false, error = '', refreshing;
   const pending = new Map();
-  const accept = value => {
+  const accept = (value,startedAt) => {
     const next = organizerSnapshot(value);
-    if (next.revision < snapshot.revision) return;
+    // Ignore an older overlapping response, but accept a lower revision from a fresh
+    // read after a server restore/reset. Revision numbers are not device authority.
+    if (startedAt !== accepted && next.revision <= snapshot.revision) return;
     const changed = JSON.stringify(snapshot) !== JSON.stringify(next);
-    snapshot = next; available = true; error = ''; onStatus();
+    snapshot = next; accepted++; confirmed = true; available = true; error = ''; onStatus();
     if (changed) onChange(structuredClone(snapshot));
   };
-  async function request(suffix = '',payload) {
+  async function request(suffix = '',payload,headers = {}) {
     const controller = new AbortController(), timer = setTimeout(() => controller.abort(),timeout);
     try {
-      const response = await fetchImpl(apiPath('organizer') + suffix,{method:payload ? 'POST' : 'GET',credentials:'same-origin',cache:'no-store',signal:controller.signal,...(payload ? {headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)} : {})});
-      if (response.status === 204) {available = true;error = '';onStatus();return structuredClone(snapshot);}
+      const response = await fetchImpl(apiPath('organizer') + suffix,{method:payload ? 'POST' : 'GET',credentials:'same-origin',cache:'no-store',signal:controller.signal,...(payload ? {headers:{'Content-Type':'application/json',...headers},body:JSON.stringify(payload)} : {})});
+      if (response.status === 204 && confirmed) return structuredClone(snapshot);
       const result = await response.json().catch(() => null);
       if (!response.ok) throw Object.assign(Error(result?.error || 'App-Speicher ist nicht erreichbar.'),{status:response.status});
       return organizerSnapshot(result);
@@ -26,31 +29,35 @@ export function createOrganizerClient({fetchImpl = globalThis.fetch,cached = nul
       error = failure.message; onStatus(); throw failure;
     } finally {clearTimeout(timer);}
   }
-  async function mutate(payload,suffix = '',key = JSON.stringify(payload)) {
+  async function mutate(payload,suffix = '',key = JSON.stringify(payload),headers = {}) {
+    const startedAt = accepted;
     // Preserve the request ID after an interrupted response: retrying must not count a chore twice.
     let operation = pending.get(key);
     if (!operation) {operation = {...structuredClone(payload),operationId:recordId()};pending.set(key,operation);}
     try {
       let next;
-      try {next = await request(suffix,operation);} catch (caught) {
+      try {next = await request(suffix,operation,headers);} catch (caught) {
         if (caught.status && caught.status < 500) throw caught;
-        next = await request(suffix,operation);
+        next = await request(suffix,operation,headers);
       }
-      accept(next); pending.delete(key); return structuredClone(snapshot);
+      accept(next,startedAt); pending.delete(key); return structuredClone(snapshot);
     } catch (caught) {
       if (caught.status && caught.status < 500) pending.delete(key);
       throw caught;
     }
   }
-  const refresh = () => refreshing ||= request('?since=' + snapshot.revision).then(value => {accept(value);return structuredClone(snapshot);}).finally(() => {refreshing = null;});
+  const refresh = () => {
+    if (!refreshing) {
+      const startedAt = accepted;
+      // A restored server can reuse a revision number for different content.
+      refreshing = request().then(value => {accept(value,startedAt);return structuredClone(snapshot);}).finally(() => {refreshing = null;});
+    }
+    return refreshing;
+  };
   return {
     get data() {return structuredClone(snapshot.data);},get revision() {return snapshot.revision;},get available() {return available;},get error() {return error;},
     refresh,
-    async initialize(legacy) {
-      await refresh();
-      if (legacy) await mutate({data:legacy},'/migrate');
-      return structuredClone(snapshot);
-    },
+    initialize:refresh,
     changeRecords(changes) {return mutate({type:'records',changes});},
     put(kind,value,version = 0) {
       const changes = [{kind,id:value.id,version,value}], signature = structuredClone(changes);
@@ -59,6 +66,10 @@ export function createOrganizerClient({fetchImpl = globalThis.fetch,cached = nul
       return mutate({type:'records',changes},'','record:' + JSON.stringify(signature));
     },
     remove(kind,id,version) {return this.changeRecords([{kind,id,version,remove:true}]);},
-    changeReward(activity,date,person,delta) {return mutate({type:'reward-delta',entry:{activity,date,person},delta});}
+    changeReward(activity,date,person,delta) {return mutate({type:'reward-delta',entry:{activity,date,person},delta});},
+    setReward(entry,expectedCount,token) {
+      const value = {type:'reward-set',entry,expectedCount};
+      return mutate(value,'','reward-set:' + JSON.stringify(value),{'X-Family-Settings-Token':token});
+    }
   };
 }

@@ -9,8 +9,8 @@ const localDate = w => new Intl.DateTimeFormat('sv-SE', { timeZone: w.timezone, 
 const stale = state => !!state.data && (!!state.error || Date.now() - state.updatedAt > 30 * 60000 || localDate(state.data) !== state.data.date);
 const rainAmount = number => Number.isFinite(number) ? new Intl.NumberFormat('de-DE', { maximumFractionDigits: 2 }).format(number) : '–';
 const rainScale = readings => {
-  const peak = Math.max(0, ...readings.filter(Number.isFinite)), magnitude = peak ? 10 ** Math.floor(Math.log10(peak)) : 1;
-  return peak ? [1, 2, 5, 10].find(step => step * magnitude >= peak) * magnitude : 1;
+  const peak = Math.max(2, ...readings.filter(Number.isFinite)), magnitude = 10 ** Math.floor(Math.log10(peak));
+  return [1, 2, 5, 10].find(step => step * magnitude >= peak) * magnitude;
 };
 
 export function weatherCurrent(state = weatherFeed.state) {

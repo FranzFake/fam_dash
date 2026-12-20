@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, mkdir, writeFile, rm, realpath } from 'node:fs/promises';
+import { mkdtemp, mkdir, writeFile, rm, realpath, readFile } from 'node:fs/promises';
+import vm from 'node:vm';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { authorizeIngress, localApiHeaders } from './ha-ingress.mjs';
@@ -11,6 +12,31 @@ import { openConnectionStore } from './connection-store.mjs';
 const prefix = '/api/hassio_ingress/example_session-123';
 const headers = { 'x-forwarded-prefix': prefix, 'x-forwarded-host': 'homeassistant.local:8123', 'x-forwarded-proto': 'http', origin: 'http://homeassistant.local:8123', 'content-type': 'application/json', 'sec-fetch-site': 'same-origin' };
 const request = (extra = {}) => ({ method: 'POST', socket: { remoteAddress: '172.30.32.2' }, headers: { ...headers }, ...extra });
+
+test('embedded Ingress pages request the native HA kiosk layout and restore it after wake or browser history', async () => {
+  const source = (await readFile(new URL('../mockups/klar-varianten/assets/home-assistant-embed.js',import.meta.url),'utf8')).replace('export function','function');
+  function harness({embedded = true, pathname = prefix + '/local/familie/klar-varianten/'} = {}) {
+    const messages = [], windowEvents = new Map(), documentEvents = new Map();
+    const window = {parent:{postMessage:(data,origin)=>messages.push({data:JSON.parse(JSON.stringify(data)),origin})},addEventListener:(name,fn)=>windowEvents.set(name,fn)};
+    if (!embedded) window.parent = window;
+    const document = {hidden:false,addEventListener:(name,fn)=>documentEvents.set(name,fn)};
+    const context = vm.createContext({window,document,location:{pathname,origin:'https://ha.example'}});
+    vm.runInContext(source,context);
+    return {messages,windowEvents,documentEvents,document,window,context};
+  }
+  const h = harness();
+  assert.deepEqual(h.messages,[{data:{type:'home-assistant/subscribe-properties',kioskMode:true},origin:'https://ha.example'}]);
+  vm.runInContext('initHomeAssistantEmbed()',h.context);assert.equal(h.messages.length,1,'Repeated shell setup does not duplicate subscriptions');
+  h.windowEvents.get('pageshow')({persisted:false});assert.equal(h.messages.length,1);
+  h.windowEvents.get('pageshow')({persisted:true});assert.equal(h.messages.length,2);
+  h.document.hidden = true;h.documentEvents.get('visibilitychange')();assert.equal(h.messages.length,2);
+  h.document.hidden = false;h.documentEvents.get('visibilitychange')();assert.equal(h.messages.length,3);
+  h.window.frameElement = {getClientRects:()=>[]};h.documentEvents.get('visibilitychange')();assert.equal(h.messages.length,3,'An inactive cached panel cannot hide navigation on another HA page');
+  assert.equal(h.windowEvents.has('pagehide'),false,'Internal page switches must not temporarily disable kiosk layout');
+  for (const options of [{embedded:false},{pathname:'/local/familie/klar-varianten/'},{pathname:'/unrelated/frame/'}]) {
+    const other = harness(options);assert.deepEqual(other.messages,[]);assert.equal(other.windowEvents.size,0);
+  }
+});
 
 test('Ingress requires the actual Supervisor peer and rejects spoofed headers, missing prefixes, foreign origins and non-JSON writes', () => {
   assert.equal(authorizeIngress(request()), true);

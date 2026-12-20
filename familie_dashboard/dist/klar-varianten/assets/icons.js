@@ -40,7 +40,7 @@ const paths = {
   day: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M4 8h16M9 12h6m-6 4h6"/>',
   week: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 8h18M9 8v13m6-13v13"/>',
   month: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 8h18M9 8v13m6-13v13M3 14h18"/>',
-  left: '<path d="m15 5-7 7 7 7"/>', right: '<path d="m9 5 7 7-7 7"/>', plus: '<path d="M12 5v14M5 12h14"/>',
+  left: '<path d="m15 5-7 7 7 7"/>', right: '<path d="m9 5 7 7-7 7"/>', down: '<path d="m5 9 7 7 7-7"/>', plus: '<path d="M12 5v14M5 12h14"/>',
   close: '<path d="m6 6 12 12M6 18 18 6"/>', edit: '<path d="m15 4 5 5M4 20l5-1L21 7l-5-5L4 14v6Z"/>',
   settings: '<circle cx="12" cy="12" r="3"/><path d="M9 3h6l1 3 3 1 2 5-2 5-3 1-1 3H9l-1-3-3-1-2-5 2-5 3-1 1-3Z"/>',
   arrow: '<path d="M7 17 17 7M7 7h10v10"/>', clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',

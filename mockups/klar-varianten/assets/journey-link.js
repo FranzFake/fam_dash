@@ -2,7 +2,7 @@ import { $, btn, esc, field } from './ui.js';
 import { icon } from './icons.js';
 import { store } from './data/store.js';
 import { transitPreferences } from './data/transit.js';
-import { findEventRoute, googleMapsRoute } from './data/event-route.js';
+import { findEventRoute, findEventRoutePage, googleMapsRoute } from './data/event-route.js';
 import { eventRouteView, eventRouteDetails } from './event-route-view.js';
 import { googleRouteView, googleRouteSidebar, googleRouteDetails, googleRouteSidebarError } from './google-route-view.js';
 import { findGoogleRoutes } from './data/google-routes.js';
@@ -81,7 +81,7 @@ async function loadGoogleDetails(context,request){
   const fallback=message=>googleMapFallback(element,googleMapsRoute(context.fields,context.mode).embed,message);
   sidebar.setAttribute('aria-busy','true');
   try{
-    const result=await findGoogleRoutes(context.fields,context.mode,request.signal);
+    const result=await findGoogleRoutes(context.fields,context.mode,request.signal,transitPreferences(store.data.settings));
     if(current()){
       context.result=result;context.selected=0;
       sidebar.innerHTML=googleRouteSidebar(result,context.mode);
@@ -94,6 +94,7 @@ async function loadGoogleDetails(context,request){
 }
 async function showRoute(context) {
   cancelRoute();
+  context.paging = false;
   context.result = null;
   const request = controller = new AbortController(), current = () => active === context && context.pane.isConnected && !request.signal.aborted;
   const {pane,fields:f} = context;
@@ -130,6 +131,36 @@ async function showRoute(context) {
     modal.scrollTo({top:Math.max(0,top),behavior:matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'});
   }
 }
+async function pageBvgRoutes(context,direction) {
+  if (context.provider !== 'bvg' || !context.result || context.paging || !['earlier','later'].includes(direction) || !context.result[direction+'Ref']) return;
+  controller?.abort();
+  const request = controller = new AbortController();
+  const current = () => active === context && context.provider === 'bvg' && context.pane.isConnected && !request.signal.aborted;
+  context.paging = true;
+  const sidebar = context.pane.querySelector('.event-route-alternatives');
+  sidebar.setAttribute('aria-busy','true');
+  sidebar.querySelectorAll('.event-route-page').forEach(button => { button.disabled = true; });
+  const status = sidebar.querySelector('.event-route-page-status');
+  status.textContent = direction === 'earlier' ? 'Frühere Verbindungen werden geladen …' : 'Spätere Verbindungen werden geladen …';
+  try {
+    const previous = context.result, result = await findEventRoutePage(previous,direction,request.signal);
+    if (!current()) return;
+    if (previous.journeys !== result.journeys) context.selected = 0;
+    context.result = result;
+    context.pane.innerHTML = routeHeading(context) + eventRouteView(result,context.selected) + editFields(context);
+    const button = context.pane.querySelector(`.event-route-page[data-id="${direction}"]`);
+    if (!button.disabled) button.focus({preventScroll:true});
+  } catch (error) {
+    if (current()) status.textContent = error.message + ' Die bisherigen Verbindungen bleiben sichtbar.';
+  } finally {
+    if (current()) {
+      context.paging = false;
+      context.pane.querySelector('.event-route-alternatives').setAttribute('aria-busy','false');
+      context.pane.querySelectorAll('.event-route-page').forEach(button => { button.disabled = !context.result[button.dataset.id+'Ref']; });
+    }
+  }
+}
+
 document.addEventListener('click', event => {
   const button = event.target.closest('[data-action]'), context = active;
   if (!button || !context?.box.isConnected) return;
@@ -158,6 +189,7 @@ document.addEventListener('click', event => {
     context.pane.querySelector('#event-route-details').innerHTML = eventRouteDetails(context.result,index);
   }
   if (action === 'event-route-retry') showRoute(context);
+  if (action === 'event-route-page') void pageBvgRoutes(context,button.dataset.id);
   if (action === 'event-route-close') { cancelRoute(); context.result = null; context.pane.hidden = true; context.pane.replaceChildren(); $('#modal').classList.remove('calendar-route-open'); context.box.querySelectorAll('button').forEach(button=>{button.setAttribute('aria-expanded','false');button.setAttribute('aria-pressed','false');}); context.box.querySelector('button')?.focus(); }
 });
 document.addEventListener('submit', event => {

@@ -147,3 +147,57 @@ test('The browser adapter sends only route fields and treats an older bridge as 
   try { await assert.rejects(findGoogleRoutes({...body,password:'not-sent'},'driving'),e=>e.configurationRequired && /Verbindungsdienst/.test(e.message)); }
   finally { globalThis.fetch=original; }
 });
+
+test('Scheduled transit uses arrivalTime and separates cached plans by requested arrival',async()=>{
+  const calls=[],clock=Date.parse('2027-01-06T10:00:00Z');
+  const api=createGoogleRoutesApi({apiKey:secret,now:()=>clock,fetchImpl:async(url,options)=>{calls.push(JSON.parse(options.body));return Response.json({routes:[route()]});}});
+  const input={...body,mode:'transit',arrivalTime:'2027-01-06T14:50:00.000Z'};
+  const first=await request(api,'/routes',input);
+  assert.equal(first.status,200);assert.equal(calls[0].arrivalTime,input.arrivalTime);assert.equal(calls[0].departureTime,undefined);
+  assert.equal(first.value.requestedArrival,input.arrivalTime);
+  await request(api,'/routes',input);assert.equal(calls.length,1);
+  await request(api,'/routes',{...input,arrivalTime:'2027-01-06T15:50:00.000Z'});assert.equal(calls.length,2);
+});
+
+test('Scheduled driving uses bounded departure forecasts, never sends DRIVE arrivalTime, and reports times honestly',async()=>{
+  const calls=[],clock=Date.parse('2027-01-06T10:00:00Z'),target='2027-01-06T15:00:00.000Z';
+  const api=createGoogleRoutesApi({apiKey:secret,now:()=>clock,fetchImpl:async(url,options)=>{
+    calls.push(JSON.parse(options.body));return Response.json({routes:[{...route(),duration:calls.length===1?'1200s':'1800s'}]});
+  }});
+  const res=await request(api,'/routes',{...body,arrivalTime:target});
+  assert.equal(res.status,200);assert.equal(calls.length,3);
+  assert.equal(calls[1].departureTime,'2027-01-06T14:40:00.000Z');assert.equal(calls[2].departureTime,'2027-01-06T14:30:00.000Z');
+  assert.ok(calls.every(call=>call.travelMode==='DRIVE'&&call.arrivalTime===undefined&&call.routingPreference==='TRAFFIC_AWARE'));
+  assert.equal(res.value.requestedArrival,target);assert.equal(res.value.departureTime,calls[2].departureTime);
+  assert.equal(Date.parse(res.value.departureTime)+res.value.routes[0].durationSeconds*1000,Date.parse(target));
+  assert.doesNotMatch(res.raw,new RegExp(secret));
+  calls.length=0;
+  const soon=await request(api,'/routes',{...body,arrivalTime:'2027-01-06T10:02:00.000Z'});
+  assert.equal(calls.length,1);assert.equal(Date.parse(soon.value.departureTime),clock);
+  assert.ok(Date.parse(soon.value.departureTime)+soon.value.routes[0].durationSeconds*1000>Date.parse(soon.value.requestedArrival));
+});
+
+test('Invalid or past arrival requests fail before upstream access',async()=>{
+  let calls=0;
+  const api=createGoogleRoutesApi({apiKey:secret,now:()=>Date.parse('2027-01-06T10:00:00Z'),fetchImpl:async()=>{calls++;return Response.json({routes:[route()]});}});
+  for (const arrivalTime of [null,42,'nonsense','2027-02-30T10:00:00.000Z','2027-01-06T09:00:00.000Z','2027-01-06T10:00:00.000Z']) {
+    assert.equal((await request(api,'/routes',{...body,arrivalTime})).status,400);
+  }
+  assert.equal(calls,0);
+});
+
+test('Browser Google adapter applies the same Berlin deadline and calendar overrides to both modes',async()=>{
+  const original=globalThis.fetch,calls=[];
+  globalThis.fetch=async(url,options)=>{calls.push(JSON.parse(options.body));return Response.json({id:'a'.repeat(36),routes:[{}]});};
+  const event={...body,date:'2099-07-06',time:'16:00',calendar:'family'},preferences={arrivalLead:{default:15,oskar:20,karl:null},boardingBuffer:4};
+  try {
+    for(const mode of ['driving','transit']) {
+      const result=await findGoogleRoutes(event,mode,undefined,preferences);
+      assert.equal(calls.at(-1).arrivalTime,'2099-07-06T13:45:00.000Z');assert.equal(result.lead,15);assert.equal(result.buffer,4);
+    }
+    await findGoogleRoutes({...event,calendar:'oskar'},'transit',undefined,preferences);assert.equal(calls.at(-1).arrivalTime,'2099-07-06T13:40:00.000Z');
+    await findGoogleRoutes({...event,time:''},'driving',undefined,preferences);assert.equal(calls.at(-1).arrivalTime,undefined);
+    const count=calls.length;
+    await assert.rejects(findGoogleRoutes({...event,date:'2000-01-01'},'driving',undefined,preferences),/Vergangenheit/);assert.equal(calls.length,count);
+  } finally {globalThis.fetch=original;}
+});

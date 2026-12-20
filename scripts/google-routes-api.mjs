@@ -39,6 +39,17 @@ export function createGoogleRoutesApi({fetchImpl = globalThis.fetch,apiKey = pro
   const cache = new Map(), pending = new Map();let active = 0;
   const send = (res,status,value) => { res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(JSON.stringify(value)); };
   const prune = () => { for (const [id,entry] of cache) if (now()-entry.updatedAt > 10*60000) cache.delete(id); while (cache.size > 32) cache.delete(cache.keys().next().value); };
+  async function fetchRoutes(body,mode) {
+    let response;
+    try {
+      response = await fetchImpl('https://routes.googleapis.com/directions/v2:computeRoutes',{method:'POST',headers:{'Content-Type':'application/json','X-Goog-Api-Key':apiKey,'X-Goog-FieldMask':FIELDS+','+(mode === 'transit' ? TRANSIT_FIELDS : TRAFFIC_FIELDS)},body:JSON.stringify(body),signal:AbortSignal.timeout(20000),redirect:'error'});
+    } catch { throw new RouteError('Google Routes ist momentan nicht erreichbar. Bitte erneut versuchen.',502); }
+    if (!response.ok) throw new RouteError(response.status === 429 ? 'Google-Routenlimit erreicht. Bitte später erneut versuchen.' : [401,403].includes(response.status) ? 'Google-Zugang abgelehnt. Routes API, Abrechnung und Schlüsselbeschränkungen auf dem Server prüfen.' : 'Google konnte die Routen nicht berechnen. Bitte Adressen prüfen oder erneut versuchen.',response.status === 429 ? 429 : 502);
+    let data;try { data = await response.json(); } catch { throw new RouteError('Google hat keine gültigen Routendaten geliefert.',502); }
+    const routes = (Array.isArray(data.routes) ? data.routes : []).filter(r=>duration(r.duration)>0).slice(0,4);
+    if (!routes.length) throw new RouteError('Google findet für diese Adressen keine passende Route.',422);
+    return routes;
+  }
   async function compute(input) {
     const body = {origin:{address:input.origin},destination:{address:input.destination},travelMode:input.mode === 'transit' ? 'TRANSIT' : 'DRIVE',computeAlternativeRoutes:true,languageCode:'de',regionCode:'DE',units:'METRIC',polylineQuality:'OVERVIEW'};
     if (input.mode === 'driving') {
@@ -46,16 +57,23 @@ export function createGoogleRoutesApi({fetchImpl = globalThis.fetch,apiKey = pro
       body.extraComputations = ['TRAFFIC_ON_POLYLINE'];
       body.polylineQuality = 'HIGH_QUALITY';
     }
-    let response;
-    try {
-      response = await fetchImpl('https://routes.googleapis.com/directions/v2:computeRoutes',{method:'POST',headers:{'Content-Type':'application/json','X-Goog-Api-Key':apiKey,'X-Goog-FieldMask':FIELDS+','+(input.mode === 'transit' ? TRANSIT_FIELDS : TRAFFIC_FIELDS)},body:JSON.stringify(body),signal:AbortSignal.timeout(20000),redirect:'error'});
-    } catch { throw new RouteError('Google Routes ist momentan nicht erreichbar. Bitte erneut versuchen.',502); }
-    if (!response.ok) throw new RouteError(response.status === 429 ? 'Google-Routenlimit erreicht. Bitte später erneut versuchen.' : [401,403].includes(response.status) ? 'Google-Zugang abgelehnt. Routes API, Abrechnung und Schlüsselbeschränkungen auf dem Server prüfen.' : 'Google konnte die Routen nicht berechnen. Bitte Adressen prüfen oder erneut versuchen.',response.status === 429 ? 429 : 502);
-    let data;try { data = await response.json(); } catch { throw new RouteError('Google hat keine gültigen Routendaten geliefert.',502); }
-    const routes = (Array.isArray(data.routes) ? data.routes : []).filter(r=>duration(r.duration)>0).slice(0,4);
-    if (!routes.length) throw new RouteError('Google findet für diese Adressen keine passende Route.',422);
+    if (input.mode === 'transit' && input.arrivalTime) body.arrivalTime = input.arrivalTime;
+    let departure = now(), routes = await fetchRoutes(body,input.mode);
+    if (input.mode === 'driving' && input.arrivalTime) {
+      // DRIVE supports departureTime only. Estimate from the recommended route,
+      // then recheck its forecast at that departure, with at most one correction.
+      const target = Date.parse(input.arrivalTime);
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const candidate = Math.max(now(),target - duration(routes[0].duration)*1000);
+        if (candidate <= now() && departure <= now()) break;
+        if (attempt && departure + duration(routes[0].duration)*1000 <= target) break;
+        departure = candidate;
+        body.departureTime = new Date(departure).toISOString();
+        routes = await fetchRoutes(body,input.mode);
+      }
+    }
     const id = randomBytes(18).toString('hex'), updatedAt = now();
-    const result = {id,mode:input.mode,updatedAt,routes:routes.map(normalizeRoute),map:googleRouteGeometry(routes.map(r=>r.polyline?.encodedPolyline || ''))};
+    const result = {id,mode:input.mode,updatedAt,...(input.arrivalTime ? {requestedArrival:input.arrivalTime,...(input.mode === 'driving' ? {departureTime:new Date(departure).toISOString()} : {})} : {}),routes:routes.map(normalizeRoute),map:googleRouteGeometry(routes.map(r=>r.polyline?.encodedPolyline || ''))};
     cache.set(id,{...result,signature:JSON.stringify(input)});prune();
     return result;
   }
@@ -70,7 +88,8 @@ export function createGoogleRoutesApi({fetchImpl = globalThis.fetch,apiKey = pro
         const input = await readBody(req);
         if (!input || typeof input.origin !== 'string' || typeof input.destination !== 'string' || !input.origin.trim() || !input.destination.trim() || input.origin.length > 500 || input.destination.length > 500 || !['driving','transit'].includes(input.mode)) throw new RouteError('Start, Ziel und Verkehrsmittel prüfen.');
         if (!apiKey) throw new RouteError('Google-Routenliste noch nicht verbunden. Den Google-Routes-Schlüssel auf dem Server hinterlegen.',503,true);
-        const clean = {origin:input.origin.trim(),destination:input.destination.trim(),mode:input.mode}, signature = JSON.stringify(clean);
+        if (input.arrivalTime !== undefined && (typeof input.arrivalTime !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(input.arrivalTime) || !Number.isFinite(Date.parse(input.arrivalTime)) || new Date(input.arrivalTime).toISOString() !== input.arrivalTime || Date.parse(input.arrivalTime) <= now())) throw new RouteError('Die gewünschte Ankunftszeit muss gültig sein und in der Zukunft liegen.');
+        const clean = {origin:input.origin.trim(),destination:input.destination.trim(),mode:input.mode,...(input.arrivalTime ? {arrivalTime:input.arrivalTime} : {})}, signature = JSON.stringify(clean);
         const memo = [...cache.values()].find(v=>v.signature === signature && now()-v.updatedAt < 60000);
         if (memo) { const {signature:unused,...value} = memo;send(res,200,value);return true; }
         if (!pending.has(signature)) {

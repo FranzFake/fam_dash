@@ -12,7 +12,7 @@
 }
 :root[data-appearance=night] {
   color-scheme:dark; --canvas:var(--night-canvas,#10151e); --panel:var(--night-panel,#19212e); --ink:var(--night-ink,#dbe3ef); --muted:var(--night-muted,#a0adc0); --line:var(--night-line,#2a3545);
-  --accent:#8ba9ff; --soft:var(--night-soft,#25344f); --family:#8bc9ad; --oskar:#9cbbff; --karl:#d0a8df;
+  --accent:var(--night-accent,#8ba9ff); --soft:var(--night-soft,#25344f); --family:#8bc9ad; --oskar:#9cbbff; --karl:#d0a8df;
   --family-bg:#243d35; --oskar-bg:#273b60; --karl-bg:#402e4c;
   --coral-bg:var(--night-coral-bg,#422e2a); --coral-ink:var(--night-coral-ink,#efb8a8); --blue-bg:var(--night-blue-bg,#283952); --blue-ink:var(--night-blue-ink,#bacfee);
   --yellow-bg:var(--night-yellow-bg,#3b3524); --yellow-ink:var(--night-yellow-ink,#e2d1a0); --green-bg:var(--night-green-bg,#283c30); --green-ink:var(--night-green-ink,#b4d1bb);
@@ -20,6 +20,7 @@
   --pink-bg:var(--night-pink-bg,#432d3a); --pink-ink:var(--night-pink-ink,#e1b5cd);
 }
 :root.dimming { --duration:8s; }
+:root[data-appearance-boot] *, :root[data-appearance-boot] *::before, :root[data-appearance-boot] *::after { transition:none !important; }
 * { box-sizing:border-box; }
 body { margin:0; background:var(--canvas); color:var(--ink); }
 body::after { content:""; position:fixed; inset:0; z-index:500; background:#000; opacity:var(--dim-opacity); pointer-events:none; transition:opacity var(--duration) ease; }

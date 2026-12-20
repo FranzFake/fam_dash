@@ -6,7 +6,13 @@ async function request(path, options = {}) {
   let value; try { value = await r.json(); } catch { throw Error('Der WebUntis-Dienst läuft hier noch nicht. Für den statischen HA-Build ist eine serverseitige Brücke erforderlich.'); }
   if (!r.ok) { const error = Error(value.error || 'WebUntis-Anfrage fehlgeschlagen.'); error.status = r.status; throw error; } return value;
 }
+async function noticeRequest(path,options={}) {
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),10000);
+  try {return await request(path,{...options,signal:controller.signal});} finally {clearTimeout(timer);}
+}
 export const webuntis = {
+  changes: () => noticeRequest('/changes'),
+  acknowledgeChanges: id => noticeRequest('/changes/ack', {method:'POST',body:JSON.stringify({id})}),
   status: () => request('/status'),
   connect: value => request('/connect', { method: 'POST', body: JSON.stringify(value) }),
   disconnect: child => request('/disconnect', { method: 'POST', body: JSON.stringify({ child }) }),

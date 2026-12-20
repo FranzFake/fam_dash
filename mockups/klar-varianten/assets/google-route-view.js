@@ -42,11 +42,23 @@ function transitSteps(route){
 }
 export function googleRouteDetails(result,selected=0){
   const route=result.routes[selected];if(!route)return '';
-  if(result.mode==='transit')return transitSteps(route);
-  return `<div class="google-route-time-summary"><span>Abfahrt <strong>${time(result.updatedAt)}</strong></span>${icon('right')}<span>Ankunft ca. <strong>${time(result.updatedAt+route.durationSeconds*1000)}</strong></span></div><p class="google-route-time-note">Fahrt ab Abrufzeit · mit aktueller Verkehrslage.</p>`;
+  if(result.mode==='transit'&&!result.requestedArrival)return transitSteps(route);
+  let departure = result.departureTime ? Date.parse(result.departureTime) : result.updatedAt, arrival = departure + route.durationSeconds*1000;
+  if(result.mode==='transit') {
+    const steps=route.steps || [],first=steps.findIndex(s=>s.mode==='TRANSIT'&&s.transit),last=steps.findLastIndex(s=>s.mode==='TRANSIT'&&s.transit);
+    if(first>=0) {
+      departure=Date.parse(steps[first].transit.departure)-steps.slice(0,first).reduce((sum,s)=>sum+(s.durationSeconds || 0)*1000,0);
+      arrival=Date.parse(steps[last].transit.arrival)+steps.slice(last+1).reduce((sum,s)=>sum+(s.durationSeconds || 0)*1000,0);
+    } else { departure=NaN; arrival=NaN; }
+  }
+  const buffer = result.buffer || 0, leave=departure-buffer*60000, target=Date.parse(result.requestedArrival);
+  const warning = leave < Date.now() && result.requestedArrival ? 'Losgehzeit bereits vorbei. Eine spätere Verbindung wählen oder neu laden.' : arrival > target ? 'Ankunft nach dem gewünschten Vorlauf.' : '';
+  const note = result.requestedArrival ? `Ankunftsziel ${time(target)} Uhr${Number.isInteger(result.lead) ? ` · ${result.lead} Min. vor Terminbeginn` : ''}${buffer ? ` · ${buffer} Min. Loslaufpuffer inklusive` : ''}.${result.mode==='driving' ? ' Fahrtzeit mit Verkehrsprognose.' : ''}` : 'Fahrt ab Abrufzeit · mit aktueller Verkehrslage.';
+  return `<div class="google-route-time-summary"><span>${buffer ? 'Losgehen' : 'Abfahrt'} <strong>${time(leave)}</strong></span>${icon('right')}<span>Ankunft ca. <strong>${time(arrival)}</strong></span></div><p class="google-route-time-note">${note}</p>${warning ? `<p class="event-route-choice-warning" role="status">${warning}</p>` : ''}${result.mode==='transit' ? transitSteps(route) : ''}`;
 }
 export function googleRouteSidebar(result,mode='driving',selected=0){
-  return `<header><h4>${mode==='transit'?'Verbindungen':'Routen'} <span>${result.routes.length}</span></h4><small>${mode==='transit'?'Bahn & Bus · nächste Verbindungen':'Auto · Fahrt ab jetzt'}</small></header>${choices(result,mode,selected)}<p class="google-route-data-note">Stand ${time(result.updatedAt)} · Google Routes</p>`;
+  const caption = result.requestedArrival ? `${mode==='transit'?'Bahn & Bus':'Auto'} · Ankunftsziel ${time(result.requestedArrival)} Uhr` : mode==='transit'?'Bahn & Bus · nächste Verbindungen':'Auto · Fahrt ab jetzt';
+  return `<header><h4>${mode==='transit'?'Verbindungen':'Routen'} <span>${result.routes.length}</span></h4><small>${caption}</small></header>${choices(result,mode,selected)}<p class="google-route-data-note">Stand ${time(result.updatedAt)} · Google Routes</p>`;
 }
 export function googleRouteSidebarError(message){
   return `<div class="google-route-sidebar-error"><h4>Routendetails nicht verfügbar</h4><p>${esc(message)}</p>${btn('google-route-details-retry',icon('refresh')+' Erneut laden','','text-button')}</div>`;

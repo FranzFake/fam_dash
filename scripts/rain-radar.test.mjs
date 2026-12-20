@@ -45,6 +45,20 @@ test('public radar requests omit credentials and location; provider failures and
   controller.abort(); await assert.rejects(pending, { name: 'AbortError' });
 });
 
+test('current RainViewer image IDs are preserved independently of measurement timestamps', async () => {
+  const image = {time:stamp,path:'/v2/radar/a1b2c3d4e5f6'}, input = raw();
+  input.radar.past = [image];
+  const frames = await loadRadar({now,fetchImpl:async () => Response.json(input)});
+  assert.deepEqual(frames,[{time:now,path:image.path}]);
+  assert.equal(radarTileUrl(frames[0]),'https://tilecache.rainviewer.com/v2/radar/a1b2c3d4e5f6/256/{z}/{x}/{y}/2/1_1.png');
+  for (const path of ['https://untrusted.invalid/v2/radar/abc','//untrusted.invalid/tile','/v2/radar/../private','/v2/radar/%2e%2e','/v2/radar/id?token=hidden','/v2/radar/id#fragment','/v2/radar/id/extra','/v2/radar/']) {
+    assert.throws(() => normalizeRadar({...input,radar:{past:[{...image,path}]}},now));
+    assert.throws(() => radarTileUrl({time:now,path}));
+  }
+  input.radar.past = [{...image,time:stamp - 7 * 3600}];
+  assert.throws(() => normalizeRadar(input,now),'Opaque image IDs must not bypass observation freshness checks');
+});
+
 class Element {
   constructor() { this.listeners = new Map(); this.attributes = {}; this.textContent = ''; this.disabled = false; this.value = '0'; }
   addEventListener(name, fn) { if (!this.listeners.has(name)) this.listeners.set(name, new Set()); this.listeners.get(name).add(fn); }
@@ -87,7 +101,7 @@ async function radarHarness({ fail = false, delayed = false } = {}) {
   vm.runInContext(await source('rain-radar.js'), context);
   context.host = host; context.place = place;
   const radar = vm.runInContext('createRainRadar(host, place)', context);
-  const settle = async () => { await Promise.resolve(); await Promise.resolve(); await Promise.resolve(); };
+  const settle = async () => { for (let i = 0;i < 8;i++) await Promise.resolve(); };
   await settle();
   return { host, nodes, document, timers, intervals, maps, layers, radar, context, settle, calls,
     get fetchCount() { return fetchCount; }, get signal() { return signal; },
@@ -126,13 +140,16 @@ test('radar centers the configured place, controls measured history, and refresh
 test('failed radar is retryable; closing during a request aborts and never creates a late map', async () => {
   const failed = await radarHarness({ fail: true });
   assert.match(failed.nodes.get('[data-radar-status]').textContent, /nicht verfügbar/);
+  assert.match(failed.nodes.get('[data-radar-status]').textContent, /Radardaten/);
+  assert.equal(failed.maps.length,1,'A radar provider failure must not hide the background map');
   assert.match(failed.host.innerHTML, /data-radar="play" disabled/);
   failed.setOffline(false); failed.click('refresh'); await failed.settle();
   assert.equal(failed.maps.length, 1); failed.radar.destroy();
   const pending = await radarHarness({ delayed: true });
+  assert.equal(pending.maps.length,1,'The background map appears before the radar request completes');
   assert.equal(pending.signal.aborted, false); pending.radar.destroy(); assert.equal(pending.signal.aborted, true);
   pending.finish(); await pending.settle();
-  assert.equal(pending.maps.length, 0); assert.equal(pending.timers.size, 0);
+  assert.equal(pending.maps.length, 1);assert.equal(pending.maps[0].removed,true); assert.equal(pending.timers.size, 0);
 });
 
 test('weather-popup radar survives weather refreshes and disposes on location change, close and dialog replacement', async () => {

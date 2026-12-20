@@ -1,7 +1,8 @@
 import { randomBytes, createHmac } from 'node:crypto';
 import { CalendarError, createCalDav, probeICloud } from './icloud-caldav.mjs';
-import { validDate, expandResource, newCalendarEvent, changeCalendarEvent } from './icloud-events.mjs';
+import { validDate, expandResource, newCalendarEvent, changeCalendarEvent, parseCalendar } from './icloud-events.mjs';
 import { createAutoReconnect } from './auto-reconnect.mjs';
+import { syncICloudWasteCalendar, wasteEventIdentity } from './icloud-waste-calendar.mjs';
 
 const PREFIX = '/local/familie/api/icloud', PEOPLE = ['family', 'oskar', 'karl'];
 async function readBody(req) {
@@ -80,7 +81,8 @@ export function createICloudApi({ fetchImpl = globalThis.fetch, connectionStore 
                 const id = 'icloud-' + token(JSON.stringify([person, resource.url, event.uid, event.recurrence, event.date]));
                 const { originalComponent, recurrenceTime, uid, recurrence, invitation, ...display } = event;
                 if (revision === activeRevision) references.set(id, { url: resource.url, uid, recurrence, recurrenceTime, recurring: event.recurring, calendar: person, sourceId: source.id });
-                return { ...display, id, calendar: person, source: 'icloud', version: resource.etag, readOnly: invitation || !source.canEdit, canDelete: !invitation && (event.recurring ? source.canEdit : source.canDelete), invitation };
+                const managed=Boolean(wasteEventIdentity(originalComponent));
+                return { ...display, id, calendar: person, source: 'icloud', version: resource.etag, readOnly: managed || invitation || !source.canEdit, canDelete: !managed && !invitation && (event.recurring ? source.canEdit : source.canDelete), invitation, ...(managed?{managedBy:'waste'}:{}) };
               }));
             }));
             if (revision !== activeRevision || current !== account) throw new CalendarError('Die Kalenderzuordnung wurde geändert. Bitte erneut laden.', 409);
@@ -112,6 +114,7 @@ export function createICloudApi({ fetchImpl = globalThis.fetch, connectionStore 
         try {
           const latest = await current.client.get(reference.url);
           if (!latest.etag || latest.etag !== input.version) throw new CalendarError('Dieser Termin wurde inzwischen geändert. Kalender aktualisieren und den Termin erneut öffnen.', 409);
+          if (parseCalendar(latest.ics).getAllSubcomponents('vevent').some(wasteEventIdentity)) throw new CalendarError('Automatische Mülltermine bitte unter Einstellungen → Haushalt → Müllabfuhr ändern.',403);
           const changed = changeCalendarEvent(latest.ics, reference, input.event, remove);
           if (revision !== requestRevision || current !== account) throw new CalendarError('Die Kalenderverbindung oder Zuordnung wurde geändert. Bitte erneut laden.', 409);
           if (changed === null) await current.client.delete(reference.url, latest.etag); else await current.client.put(reference.url, changed, latest.etag);
@@ -132,5 +135,22 @@ export function createICloudApi({ fetchImpl = globalThis.fetch, connectionStore 
     changes = task.catch(() => {}); return task;
   };
   api.reconnect = reconnect.ensure;
+  let wasteSync=null;
+  api.syncWasteCalendar = input => {
+    if(wasteSync)return wasteSync;
+    wasteSync=(async()=>{
+      if(!account)await reconnect.ensure();
+      const current=requireAccount(),activeRevision=revision,source=current.calendars.find(calendar=>calendar.id===mapping.family);
+      if(!source)throw new CalendarError('Bitte den iCloud-Kalender Familie in den Einstellungen zuordnen.',422);
+      let changed=false;
+      try{return await syncICloudWasteCalendar({...input,client:current.client,source,
+        assertCurrent:()=>{if(current!==account||revision!==activeRevision||input.isCurrent&&!input.isCurrent())throw new CalendarError('Kalender- oder Müllabfuhr-Einstellungen wurden geändert. Neuer Abgleich folgt.',409);},
+        withWrite:async(url,fn)=>{if(writing.has(url))throw new CalendarError('Dieser Mülltermin wird gerade gespeichert. Neuer Versuch folgt.',409);writing.add(url);try{return await fn();}finally{writing.delete(url);}},
+        changed:()=>{changed=true;}});}
+      catch(error){if(error instanceof CalendarError&&error.status===401&&account===current){account=null;mapping={};lastSync=null;references.clear();if(connectionStore)reconnect.failed(error);}throw error;}
+      finally{if(changed)invalidate();}
+    })().finally(()=>{wasteSync=null;});
+    return wasteSync;
+  };
   return api;
 }

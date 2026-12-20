@@ -1,5 +1,6 @@
 // Read-only bridge. The HA add-on optionally provides its encrypted connection store.
 import { createAutoReconnect } from './auto-reconnect.mjs';
+import { createWebUntisMonitor } from './webuntis-monitor.mjs';
 const PREFIX = '/local/familie/api/webuntis';
 const CHILDREN = new Set(['oskar', 'karl']);
 const isoDate = d => d.toISOString().slice(0, 10);
@@ -100,13 +101,54 @@ export function createWebUntisApi({ fetchImpl = globalThis.fetch, connectionStor
       else await rpc(session, 'logout').catch(() => {});
     }
   })]));
-  async function handle(req, res, url, retried = false) {
+  async function loadTimetable(child, date, refresh = false, retried = false) {
+    if (!sessions.has(child)) await reconnect[child].ensure();
+    const account = sessions.get(child);
+    if (!account) throw new ApiError('Bitte zuerst mit WebUntis verbinden.', 401);
+    const days = week(date), cache = account.cache.get(days[0]);
+    if (cache && now() - cache.timestamp < 60000 && !refresh) return cache.value;
+    if (!account.inFlight.has(days[0])) {
+      const pending = (async () => {
+        account.grid ||= rpc(account, 'getTimegrid').then(value => Array.isArray(value) ? value : []).catch(() => []);
+        const results = await Promise.allSettled([rpc(account, 'getTimetable', { options: {
+          element: { id: account.id, type: 5 }, startDate: Number(days[0].replaceAll('-', '')), endDate: Number(days[4].replaceAll('-', '')),
+          showLsText: true, showStudentgroup: true, showLsNumber: true, showSubstText: true, showInfo: true,
+          klasseFields: ['id', 'name'], subjectFields: ['id', 'name', 'longname'], roomFields: ['id', 'name', 'longname'], teacherFields: ['id', 'name', 'longname']
+        } }), account.grid]);
+        if (results[0].status === 'rejected') { if (results[0].reason.status === 401 && sessions.get(child) === account) sessions.delete(child); throw results[0].reason; }
+        if (!Array.isArray(results[0].value)) throw new ApiError('WebUntis hat keinen gültigen persönlichen Stundenplan geliefert.', 502);
+        const value = { child, scope: 'student', days, updatedAt: new Date(now()).toISOString(), source: 'WebUntis', raw:results[0].value, plan: normalizeTimetable(results[0].value, { timegrid: results[1].status === 'fulfilled' ? results[1].value : [] }, days, account.school) };
+        if (sessions.get(child) !== account) throw new ApiError('WebUntis-Verbindung wurde geändert. Bitte erneut laden.',409);
+        account.lastSync = value.updatedAt; account.cache.set(days[0], { timestamp: now(), value }); while (account.cache.size > 8) account.cache.delete(account.cache.keys().next().value);
+        return value;
+      })().finally(() => account.inFlight.delete(days[0]));
+      account.inFlight.set(days[0], pending);
+    }
+    try { return await account.inFlight.get(days[0]); }
+    catch (error) {
+      if (error.status === 401 && connectionStore && !retried) return loadTimetable(child,date,refresh,true);
+      if (retried && error.status === 401) reconnect[child].failed(error);
+      throw error;
+    }
+  }
+  const monitor = createWebUntisMonitor({connectionStore,load:loadTimetable,now});
+  async function handle(req, res, url) {
     if (!url.pathname.startsWith(PREFIX + '/')) return false;
     // The bridge is bound to loopback; same-origin writes prevent cross-site login attempts.
     if (!/^(127\.0\.0\.1|localhost)(:\d+)?$/.test(req.headers.host || '')) { json(res, 403, { error: 'Nur lokal verfügbar.' }); return true; }
     if (req.method === 'POST' && req.headers.origin !== 'http://' + req.headers.host) { json(res, 403, { error: 'Anfrage aus fremdem Ursprung abgelehnt.' }); return true; }
     const route = url.pathname.slice(PREFIX.length);
     try {
+      if (req.method === 'GET' && route === '/changes') {
+        void monitor.tick();
+        json(res,200,monitor.snapshot());return true;
+      }
+      if (req.method === 'POST' && route === '/changes/ack') {
+        if (!connectionStore) throw new ApiError('App-Speicher nicht verfügbar.',503);
+        const input=await body(req);
+        if (typeof input.id!=='string'||!/^[a-f0-9]{32}$/.test(input.id)) throw new ApiError('Ungültiger Hinweis.');
+        await monitor.acknowledge(input.id);json(res,200,monitor.snapshot());return true;
+      }
       if (req.method === 'GET' && route === '/status') {
         Object.values(reconnect).forEach(r => { void r.ensure(); });
         json(res, 200, { available: true, apiVersion: 2, persistenceAvailable: !!connectionStore, accounts: Object.fromEntries(['oskar', 'karl'].map(child => { const s = sessions.get(child); return [child, { ...reconnect[child].state(), ...(s ? { connected: true, scope: 'student', school: s.school, host: s.host, lastSync: s.lastSync || null } : { connected: false }) }]; })) }); return true;
@@ -117,7 +159,7 @@ export function createWebUntisApi({ fetchImpl = globalThis.fetch, connectionStor
         if (typeof input.school !== 'string' || !input.school.trim() || input.school.length > 120 || typeof input.username !== 'string' || !input.username.trim() || typeof input.password !== 'string' || !input.password || input.password.length > 1000) throw new ApiError('Schule, Benutzername und Passwort werden benötigt.');
         const saved = { host, school: input.school.trim(), username: input.username.trim(), password: input.password };
         const account = await authenticate(saved);
-        try { await connectionStore?.set('webuntis:' + input.child, saved); }
+        try { await monitor.reset(input.child); await connectionStore?.set('webuntis:' + input.child, saved); }
         catch (error) { await rpc(account, 'logout').catch(() => {}); throw error; }
         input.password = '';
         const previous = sessions.get(input.child); if (previous) rpc(previous, 'logout').catch(() => {});
@@ -125,41 +167,16 @@ export function createWebUntisApi({ fetchImpl = globalThis.fetch, connectionStor
         json(res, 200, { connected: true, scope: 'student', child: input.child, school: account.school }); return true;
       }
       if (req.method === 'POST' && route === '/disconnect') {
-        const input = await body(req); if (!CHILDREN.has(input.child)) throw new ApiError('Unbekanntes Kind.'); await connectionStore?.delete('webuntis:' + input.child); const account = sessions.get(input.child); sessions.delete(input.child); if (account) await rpc(account, 'logout').catch(() => {}); json(res, 200, { connected: false }); return true;
+        const input = await body(req); if (!CHILDREN.has(input.child)) throw new ApiError('Unbekanntes Kind.'); await connectionStore?.delete('webuntis:' + input.child); const account = sessions.get(input.child); sessions.delete(input.child); await monitor.reset(input.child); if (account) await rpc(account, 'logout').catch(() => {}); json(res, 200, { connected: false }); return true;
       }
       if (req.method === 'GET' && route === '/timetable') {
         const child = url.searchParams.get('child'), date = url.searchParams.get('date'); if (!CHILDREN.has(child) || !validDate(date)) throw new ApiError('Kind oder Datum ist ungültig.');
-        if (!sessions.has(child)) await reconnect[child].ensure();
-        const account = sessions.get(child); if (!account) { const state = reconnect[child].state(); if (state.saved && !state.loginRequired) throw new ApiError('WebUntis wird automatisch wieder verbunden. Bitte kurz warten.', 503); throw new ApiError('Bitte zuerst mit WebUntis verbinden.', 401); }
-        const days = week(date), cache = account.cache.get(days[0]);
-        if (cache && Date.now() - cache.timestamp < 60000 && url.searchParams.get('refresh') !== '1') { json(res, 200, cache.value); return true; }
-        if (!account.inFlight.has(days[0])) {
-          const pending = (async () => {
-            account.grid ||= rpc(account, 'getTimegrid').then(value => Array.isArray(value) ? value : []).catch(() => []);
-            const results = await Promise.allSettled([rpc(account, 'getTimetable', { options: {
-              element: { id: account.id, type: 5 }, startDate: Number(days[0].replaceAll('-', '')), endDate: Number(days[4].replaceAll('-', '')),
-              showLsText: true, showStudentgroup: true, showLsNumber: true, showSubstText: true, showInfo: true,
-              klasseFields: ['id', 'name'], subjectFields: ['id', 'name', 'longname'], roomFields: ['id', 'name', 'longname'], teacherFields: ['id', 'name', 'longname']
-            } }), account.grid]);
-            if (results[0].status === 'rejected') { if (results[0].reason.status === 401 && sessions.get(child) === account) sessions.delete(child); throw results[0].reason; }
-            if (!Array.isArray(results[0].value)) throw new ApiError('WebUntis hat keinen gültigen persönlichen Stundenplan geliefert.', 502);
-            const value = { child, scope: 'student', days, updatedAt: new Date().toISOString(), source: 'WebUntis', plan: normalizeTimetable(results[0].value, { timegrid: results[1].status === 'fulfilled' ? results[1].value : [] }, days, account.school) };
-            account.lastSync = value.updatedAt; account.cache.set(days[0], { timestamp: Date.now(), value }); while (account.cache.size > 8) account.cache.delete(account.cache.keys().next().value);
-            return value;
-          })().finally(() => account.inFlight.delete(days[0]));
-          account.inFlight.set(days[0], pending);
-        }
-        json(res, 200, await account.inFlight.get(days[0])); return true;
+        const {raw,...value}=await loadTimetable(child,date,url.searchParams.get('refresh')==='1');
+        json(res,200,value);return true;
       }
       json(res, 404, { error: 'Endpunkt nicht gefunden.' });
     } catch (error) {
-      const child = url.searchParams.get('child');
-      if (req.method === 'GET' && route === '/timetable' && error.status === 401 && CHILDREN.has(child) && connectionStore && !retried) {
-        await reconnect[child].ensure();
-        if (sessions.has(child)) return handle(req, res, url, true);
-      }
-      if (retried && error.status === 401 && CHILDREN.has(child)) reconnect[child].failed(error);
-      json(res, error instanceof ApiError ? error.status : 500, { error: error instanceof ApiError ? error.message : 'Verbindung konnte nicht hergestellt werden.' });
+      json(res, error instanceof ApiError || error.status === 409 ? error.status : 500, { error: error instanceof ApiError || error.status === 409 ? error.message : 'Verbindung konnte nicht hergestellt werden.' });
     }
     return true;
   }
@@ -169,6 +186,6 @@ export function createWebUntisApi({ fetchImpl = globalThis.fetch, connectionStor
     const task = changes.then(async () => { changing = true; Object.values(reconnect).forEach(r => r.reset()); try { return await handle(req, res, url); } finally { changing = false; } });
     changes = task.catch(() => {}); return task;
   };
-  api.reconnect = () => Promise.all(Object.values(reconnect).map(r => r.ensure()));
+  api.reconnect = async () => { await Promise.all(Object.values(reconnect).map(r => r.ensure())); await monitor.tick(); };
   return api;
 }

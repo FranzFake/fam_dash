@@ -43,8 +43,12 @@ export function createRainRadar(host, location, { timeZone = 'Europe/Berlin', lo
     status.textContent = 'Radar wird aktualisiert …';
     request = new AbortController();
     const abort = () => request.abort(); life.signal.addEventListener('abort', abort, { once: true });
+    let stage = 'map';
     try {
-      const [library, next] = await Promise.all([loadMap(), fetchRadar({ signal: request.signal })]);
+      // Start both requests together, but draw the map even if radar data fails.
+      // Handle this rejection immediately, including when loading the library fails.
+      const radarResult = fetchRadar({ signal: request.signal }).then(next => ({next}), error => ({error}));
+      const library = await loadMap();
       if (dead) return;
       L = library;
       if (!map) {
@@ -55,12 +59,17 @@ export function createRainRadar(host, location, { timeZone = 'Europe/Berlin', lo
         L.circleMarker(center, { radius: 6, color: '#fff', weight: 3, fillColor: '#245edb', fillOpacity: 1 }).addTo(map).bindTooltip('Wetterort');
         if (typeof ResizeObserver !== 'undefined') { observer = new ResizeObserver(() => { if (!dead) map.invalidateSize(); }); observer.observe(mapHost); }
       }
+      stage = 'radar';
+      const result = await radarResult;
+      if (dead) return;
+      if (result.error) throw result.error;
+      const next = result.next;
       const keep = new Set(next.map(frame => frame.time));
       for (const [time, layer] of layers) if (!keep.has(time)) { layer.remove(); layers.delete(time); }
       frames = next; slider.max = String(frames.length - 1); slider.disabled = false; playButton.disabled = frames.length < 2; latestButton.disabled = false;
       showFrame(frames.length - 1);
     } catch {
-      if (!dead) status.textContent = `Regenradar nicht verfügbar. Bitte erneut laden.${frames.length ? ` Letztes Messbild: ${formatTime(frames[index].time)} Uhr.` : ''}`;
+      if (!dead) status.textContent = `Regenradar nicht verfügbar. ${stage === 'map' ? 'Die Kartenansicht konnte' : 'Die Radardaten konnten'} nicht geladen werden. Bitte erneut laden.${frames.length ? ` Letztes Messbild: ${formatTime(frames[index].time)} Uhr.` : ''}`;
     } finally {
       life.signal.removeEventListener('abort', abort);
       loading = false;

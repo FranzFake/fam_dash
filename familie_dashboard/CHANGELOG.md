@@ -1,5 +1,17 @@
 # Änderungen
 
+## 1.0.0
+
+- Müllabfuhr mit täglichem Anbieterabruf, farbigen Tonnen im Kalenderkopf und automatisch gepflegten iCloud-Erinnerungen; Vorlauf, Uhrzeit, Dauer und Titel sind einstellbar.
+- Ausschließlich zentrale Speicherung von Notizen, Aufgaben, Einkaufslisten und Haushaltseinträgen; keine erneute Übernahme alter Browserbestände und keine neuen Beispielnotizen oder Beispielaufgaben.
+- Haushaltseinträge im Dashboard nur für heute; Korrekturen anderer Tage über einen eigenen geschützten Einstellungsbereich.
+- Erweiterter Stundenplaneditor mit frei definierbaren Unterrichts- und Pausenzeilen, Fachauswahl, Fachfarben und Markierung des aktuellen Wochentags.
+- Morgendliche Prüfung auf Stundenplanänderungen mit genauen Änderungsangaben und konfigurierbarer Darstellung und Anzeigezeit.
+- Nachtmodus ohne helles Aufblitzen beim Start oder Seitenwechsel; zusätzlich einstellbare Grautöne und dezentere Wochenendmarkierungen.
+- Korrigiertes Regenradar und eine Mindestskala von zwei Millimetern in den Regendiagrammen.
+- Frühere und spätere ÖPNV-Verbindungen, einstellbarer Ankunftspuffer und verbesserte Ankunftsplanung für Auto- und Bahnverbindungen.
+- Verbesserte Home-Assistant-Kioskansicht und PIN-Eingabe ohne Android-Bildschirmtastatur.
+
 ## 0.3.7
 
 - Einstellungen zentral in der App speichern und zwischen Bildschirmen synchronisieren, einschließlich Kalenderlayout, Wetterort, Abfahrtsort und Stundenplänen.

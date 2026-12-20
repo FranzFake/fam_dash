@@ -22,7 +22,7 @@ function contrast(a, b) {
 export function calendarPalette(color, mode = 'day', surface) {
   const base = rgb(color), night = mode === 'night';
   const background = rgb(hex(mix(rgb(night && /^#[0-9a-f]{6}$/i.test(surface || '') ? surface : night ? '#19212e' : '#ffffff'), base, night ? .22 : .11)));
-  const target = night ? [255, 255, 255] : [0, 0, 0];
+  const target = night && contrast([255, 255, 255], background) >= contrast([0, 0, 0], background) ? [255, 255, 255] : [0, 0, 0];
   let ink = base;
   // Keep the selected hue while ensuring readable text, even for white/yellow.
   for (let step = 1; contrast(ink, background) < 4.5 && step <= 100; step++) ink = rgb(hex(mix(base, target, step / 100)));

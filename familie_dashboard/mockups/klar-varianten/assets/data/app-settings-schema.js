@@ -1,3 +1,5 @@
+import { validSubjectColorKey, subjectColors } from './subject-colors.js';
+import { validateWebUntisNotice } from './webuntis-notice-settings.js';
 const invalid = () => Error('Ungültige App-Einstellungen. Bitte Eingaben prüfen.');
 const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 function fields(value, allowed) {
@@ -13,7 +15,7 @@ function integer(value, max) {
 }
 function plan(value) {
   fields(value, ['school', 'className', 'periods', 'lessons', 'manualConfigured']);
-  if (!Array.isArray(value.periods) || value.periods.length < 2 || value.periods.length > 30 || !Array.isArray(value.lessons) || value.lessons.length > 12) throw invalid();
+  if (!Array.isArray(value.periods) || value.periods.length < 1 || value.periods.length > 30 || !Array.isArray(value.lessons) || value.lessons.length > 12) throw invalid();
   const periods = value.periods.map((period, i) => {
     fields(period, ['label', 'start', 'end', 'break']);
     const time = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -21,7 +23,7 @@ function plan(value) {
     return {label:text(period.label, 30, true),start:period.start,end:period.end,...(period.break ? {break:true} : {})};
   });
   const count = periods.filter(period => !period.break).length;
-  if (count < 2 || count > 10 || value.lessons.length < count) throw invalid();
+  if (count < 1 || count > 12 || value.lessons.length < count) throw invalid();
   const lessons = value.lessons.map(row => {
     if (!Array.isArray(row) || row.length !== 5) throw invalid();
     return row.map(lesson => {
@@ -32,7 +34,7 @@ function plan(value) {
   return {school:text(value.school,100,true),className:text(value.className,20,true),periods,lessons,manualConfigured:true};
 }
 
-export const sharedSettingKeys = ['homeUrl','location','idle','dim','nightDarkness','hourHeight','rollingDays','allowCalendarWrites','calendarColors','householdColors','transit'];
+export const sharedSettingKeys = ['homeUrl','location','idle','dim','nightDarkness','nightSurface','nightGray','hourHeight','rollingDays','allowCalendarWrites','calendarColors','householdColors','transit','timetableSubjects','subjectColors','webuntisNotice'];
 const preferenceChoices = {schoolStyle:['atelier','heft','kontrast'],taskView:['board','people','timeline'],shoppingView:['categories','lists','market']};
 function colors(value, ids) {
   fields(value, ids);
@@ -43,6 +45,7 @@ function colors(value, ids) {
 export function validateAppSettings(value) {
   fields(value, [...sharedSettingKeys,'timetables','preferences','noteSettings']);
   const result = {};
+  if (Object.hasOwn(value,'webuntisNotice')) result.webuntisNotice = validateWebUntisNotice(value.webuntisNotice);
   if (Object.hasOwn(value,'homeUrl')) {
     result.homeUrl = text(value.homeUrl,2000);
     if (result.homeUrl) {
@@ -51,11 +54,23 @@ export function validateAppSettings(value) {
       if (!['http:','https:'].includes(url.protocol) || url.username || url.password) throw invalid();
     }
   }
-  for (const [key,max] of [['idle',15],['dim',60],['nightDarkness',100],['hourHeight',128],['rollingDays',14]]) {
+  for (const [key,max] of [['idle',15],['dim',60],['nightDarkness',100],['nightGray',100],['hourHeight',128],['rollingDays',14]]) {
     if (!Object.hasOwn(value,key)) continue;
     const n = integer(value[key],max);
     if (key === 'idle' && ![0,1,3,5,15].includes(n) || key === 'dim' && (n < 15 || n % 5) || key === 'hourHeight' && n !== 0 && n < 32 || key === 'rollingDays' && n < 2) throw invalid();
     result[key] = n;
+  }
+  if (Object.hasOwn(value,'nightSurface')) {
+    if (!['blue','gray'].includes(value.nightSurface)) throw invalid();
+    result.nightSurface = value.nightSurface;
+  }
+  if (Object.hasOwn(value,'timetableSubjects')) {
+    if (!Array.isArray(value.timetableSubjects) || value.timetableSubjects.length > 500) throw invalid();
+    result.timetableSubjects = [...new Set(value.timetableSubjects.map(name=>text(name,100,true)))];
+  }
+  if (Object.hasOwn(value,'subjectColors')) {
+    if (!object(value.subjectColors) || Object.keys(value.subjectColors).length > 500 || Object.entries(value.subjectColors).some(([key,color]) => !validSubjectColorKey(key) || typeof color !== 'string' || !/^#[0-9a-f]{6}$/i.test(color))) throw invalid();
+    result.subjectColors = subjectColors(value.subjectColors);
   }
   if (Object.hasOwn(value,'allowCalendarWrites')) {
     if (typeof value.allowCalendarWrites !== 'boolean') throw invalid();
@@ -68,8 +83,10 @@ export function validateAppSettings(value) {
   }
   if (Object.hasOwn(value,'transit')) {
     const t = value.transit;
-    fields(t,['origin','arrivalLead','boardingBuffer']); fields(t.arrivalLead,['oskar','karl']);
-    result.transit = {origin:text(t.origin,200),arrivalLead:{oskar:integer(t.arrivalLead.oskar,90),karl:integer(t.arrivalLead.karl,90)},boardingBuffer:integer(t.boardingBuffer,15)};
+    fields(t,['origin','arrivalLead','boardingBuffer']); fields(t.arrivalLead,['default','oskar','karl']);
+    const hasDefault = Object.hasOwn(t.arrivalLead,'default');
+    const childLead = id => hasDefault && t.arrivalLead[id] === null ? null : integer(t.arrivalLead[id],90);
+    result.transit = {origin:text(t.origin,200),arrivalLead:{...(hasDefault ? {default:integer(t.arrivalLead.default,90)} : {}),oskar:childLead('oskar'),karl:childLead('karl')},boardingBuffer:integer(t.boardingBuffer,15)};
   }
   if (Object.hasOwn(value,'timetables')) {
     fields(value.timetables,['oskar','karl']);

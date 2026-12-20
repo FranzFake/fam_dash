@@ -45,14 +45,21 @@ function isCancelledJourney(journey) {
   // General disruption remarks can concern other trips and are not cancellation flags.
   return journey.cancelled === true || journey.legs.some(leg => leg.cancelled === true);
 }
-export async function findJourneys(from, to, arrival, transferTime, signal, count = 3) {
+export async function findJourneyPage(from, to, arrival, transferTime, signal, count = 3, cursor = {}) {
   const results = String(Math.min(5,Math.max(1,Math.round(Number(count) || 3))));
-  const result = await request('/journeys', { ...locationParams('from', from), ...locationParams('to', to), arrival:new Date(arrival).toISOString(), results, stopovers:'false', transferTime:String(transferTime), polylines:'false', tickets:'false' }, signal);
+  const ref = value => typeof value === 'string' && value.length > 0 && value.length <= 16000 ? value : null;
+  const earlierThan = ref(cursor.earlierThan), laterThan = ref(cursor.laterThan);
+  if (earlierThan && laterThan) throw Error('Bitte nur eine Suchrichtung wählen.');
+  const timing = earlierThan ? {earlierThan} : laterThan ? {laterThan} : {arrival:new Date(arrival).toISOString()};
+  const result = await request('/journeys', { ...locationParams('from', from), ...locationParams('to', to), ...timing, results, stopovers:'false', transferTime:String(transferTime), polylines:'false', tickets:'false' }, signal);
   if (!Array.isArray(result.journeys)) throw Error('Der Fahrplandienst hat keine gültigen Verbindungen geliefert.');
   const candidates = result.journeys.filter(j => j && Array.isArray(j.legs) && j.legs.length);
   const journeys = candidates.filter(j => !isCancelledJourney(j));
   if (candidates.length && !journeys.length) throw Error('Alle gefundenen Verbindungen enthalten eine ausgefallene Fahrt. Bitte erneut suchen.');
-  return journeys;
+  return {journeys,earlierRef:ref(result.earlierRef),laterRef:ref(result.laterRef)};
+}
+export async function findJourneys(from, to, arrival, transferTime, signal, count = 3) {
+  return (await findJourneyPage(from,to,arrival,transferTime,signal,count)).journeys;
 }
 export function assessJourney(journey, deadline, buffer, now = Date.now()) {
   const legs = journey.legs, first = legs[0], last = legs.at(-1);
@@ -63,5 +70,5 @@ export function assessJourney(journey, deadline, buffer, now = Date.now()) {
   const missedTransfer = legs.some((l, i) => i > 0 && Date.parse(legs[i-1].arrival || legs[i-1].plannedArrival) > Date.parse(l.departure || l.plannedDeparture));
   const valid = [plannedStart, actualStart, arrival, plannedArrival, leave].every(Number.isFinite);
   const reason = cancelled ? 'Fahrt fällt aus' : !valid ? 'Zeiten unvollständig' : leave < now ? 'Nicht mehr von Zuhause erreichbar' : missedTransfer ? 'Anschluss nicht erreichbar' : late ? 'Ankunft nach gewünschtem Vorlauf' : '';
-  return { leave, arrival, reason, usable:!reason, vehicles:legs.filter(l => !l.walking), duration:Math.ceil((arrival - leave) / 60000) };
+  return { leave, arrival, reason, late, reachable:!cancelled && valid && leave >= now && !missedTransfer, usable:!reason, vehicles:legs.filter(l => !l.walking), duration:Math.ceil((arrival - leave) / 60000) };
 }

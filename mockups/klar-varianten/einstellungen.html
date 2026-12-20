@@ -1,1 +1,21 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><title>Einstellungen · Familie</title><link rel="icon" href="data:,"><link rel="stylesheet" href="./assets/styles.css"><link rel="stylesheet" href="./assets/extended.css"><link rel="stylesheet" href="./assets/settings.css"><link rel="stylesheet" href="./assets/settings-tabs.css"></head><body><div id="app"></div><dialog id="modal" aria-labelledby="dialog-title"></dialog><div id="toast" role="status"></div><div id="wake-hint" hidden>Nachtansicht · Berühren zum Aufhellen</div><script type="module" src="./assets/settings.js"></script></body></html>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><script data-appearance-boot>// Inlined in every HTML entry point so restoration never waits for a request.
+(() => {
+  const root = document.documentElement;
+  let theme = 'day', palette;
+  try { theme = JSON.parse(localStorage.getItem('family-dashboard:klar-appearance:v1'))?.theme === 'night' ? 'night' : 'day'; } catch {}
+  try { palette = JSON.parse(localStorage.getItem('family-dashboard:appearance-palette:v1')); } catch {}
+  const color = value => typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value);
+  if (palette && typeof palette === 'object') for (const [name, value] of Object.entries(palette)) {
+    if (/^[a-z][a-z-]{0,30}$/.test(name) && color(value)) root.style.setProperty('--night-' + name, value);
+  }
+  const background = theme === 'night' ? color(palette?.canvas) ? palette.canvas : '#10151e' : '#f2f4f8';
+  const foreground = theme === 'night' ? color(palette?.ink) ? palette.ink : '#dbe3ef' : '#202c3d';
+  root.dataset.appearance = root.dataset.selectedTheme = theme;
+  root.dataset.appearanceBoot = '';
+  // Redirect pages also need a canvas, even though they do not load stylesheets.
+  root.style.backgroundColor = `var(--canvas, ${background})`;
+  root.style.color = `var(--ink, ${foreground})`;
+  root.style.colorScheme = theme === 'night' ? 'dark' : 'light';
+  const meta = document.createElement('meta');
+  meta.name = 'theme-color'; meta.content = background; document.head.append(meta);
+})();</script><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><title>Einstellungen · Familie</title><link rel="icon" href="data:,"><link rel="stylesheet" href="./assets/styles.css"><link rel="stylesheet" href="./assets/extended.css"><link rel="stylesheet" href="./assets/settings.css"><link rel="stylesheet" href="./assets/settings-tabs.css"></head><body><div id="app"></div><dialog id="modal" aria-labelledby="dialog-title"></dialog><div id="toast" role="status"></div><div id="wake-hint" hidden>Nachtansicht · Berühren zum Aufhellen</div><script type="module" src="./assets/settings.js"></script></body></html>

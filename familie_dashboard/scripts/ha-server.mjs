@@ -7,6 +7,7 @@ import { createGoogleRoutesApi } from './google-routes-api.mjs';
 import { createGoogleTilesApi } from './google-tiles-api.mjs';
 import { createAppSettingsApi } from './app-settings-api.mjs';
 import { createOrganizerApi } from './organizer-api.mjs';
+import { createWasteApi } from './waste-api.mjs';
 import { authorizeIngress, localApiHeaders } from './ha-ingress.mjs';
 import { randomUUID } from 'node:crypto';
 
@@ -25,7 +26,9 @@ export function addonOptions(value) {
 export async function createHaServer({ root, options = {}, supervisorIp, fetchImpl = globalThis.fetch, connectionStore = null } = {}) {
   const directory = await realpath(root), keys = addonOptions(options);
   const instance = randomUUID();
-  const handlers = [createAppSettingsApi({ connectionStore }), createOrganizerApi({ connectionStore }), createWebUntisApi({ fetchImpl, connectionStore }), createICloudApi({ fetchImpl, connectionStore }),
+  const organizer=createOrganizerApi({connectionStore});
+  const icloud=createICloudApi({fetchImpl,connectionStore});
+  const handlers = [createAppSettingsApi({ connectionStore }), organizer, createWasteApi({connectionStore,fetchImpl,authorizeSettings:organizer.authorizeSettings,calendar:icloud}), createWebUntisApi({ fetchImpl, connectionStore }), icloud,
     createGoogleTilesApi({ fetchImpl, apiKey: keys.google_tiles_key || keys.google_routes_key }),
     createGoogleRoutesApi({ fetchImpl, apiKey: keys.google_routes_key })];
   const server = http.createServer(async (req, res) => {

@@ -11,22 +11,33 @@ import { attachCalendarColors } from './calendar-color-settings.js';
 import { attachHouseholdColors, readHouseholdColors } from './household-color-settings.js';
 import { readTransitSettings } from './transit-settings.js';
 import { loadICloudSettings } from './icloud-settings.js';
-import { loadTimetableSettings, readTimetableSettings, saveTimetableSettings, initTimetableSettings, focusTimetableSettings } from './timetable-settings.js';
+import { loadTimetableSettings, readTimetableSettings, saveTimetableSettings, readTimetableSubjects, initTimetableSettings, focusTimetableSettings } from './timetable-settings.js';
 
 import { settingsForm, attachSettingsTabs, activateSettingsTab } from './settings-panels.js';
 import { initICloudConnection } from './icloud-connection.js';
 import { initWebUntisConnection } from './webuntis-connection.js';
 import { readPagePreferences, saveNoteSettings } from './page-settings.js';
 import { weatherQuery } from './data/weather-api.js';
-import { nightDarkness } from './data/appearance-preferences.js';
+import { nightAppearance } from './data/appearance-preferences.js';
 import { attachNightAppearance } from './appearance-settings.js';
+import { attachSubjectColors, readSubjectColors, subjectColorNames } from './subject-color-settings.js';
+import { usedTimetableSubjects } from './data/timetable-subjects.js';
+import { settingsAccess } from './data/settings-access.js';
+import { attachRewardEntrySettings } from './reward-entry-settings.js';
+import { attachWebUntisNoticeSettings, readWebUntisNotice } from './webuntis-notice-settings.js';
+import { attachWasteSettings } from './waste-settings.js';
 
-// A local touch-display lock. Real authorization remains with the server/HA.
-const INITIAL_PIN = '1234';
 let unlocked = false, lockTimer;
-function scheduleLock() { clearTimeout(lockTimer); if (unlocked) lockTimer = setTimeout(lock, 5 * 60000); }
+function scheduleLock() {
+  clearTimeout(lockTimer);
+  if (unlocked) {
+    lockTimer = setTimeout(lock, 5 * 60000);
+    settingsAccess.touch().catch(error=>{if (error.status === 401) {lock();toast(error.message);}});
+  }
+}
 function lock() {
   unlocked = false; clearTimeout(lockTimer);
+  void settingsAccess.lock().catch(()=>{});
   if ($('#modal').open) { $('#modal').close(); $('#modal').replaceChildren(); }
   render(); $('#settings-pin')?.focus();
 }
@@ -44,6 +55,10 @@ function render() {
     attachCalendarColors(form);
     attachHouseholdColors(form);
     attachNightAppearance(form);
+    attachSubjectColors(form);
+    attachRewardEntrySettings(form);
+    attachWebUntisNoticeSettings(form);
+    attachWasteSettings(form);
     submit.disabled = true;
     loadTimetableSettings(form).then(() => {
       if (form.isConnected && unlocked) {
@@ -61,7 +76,7 @@ function updateSettingsStatus() {
   $('#settings-save-status').textContent = !appSettings.available ? 'App-Speicher nicht erreichbar · Speichern benötigt die Verbindung' : Number(form.dataset.revision) !== appSettings.revision ? 'Auf anderem Bildschirm geändert · App-Werte neu laden' : 'Zentral in der App gespeichert · für alle Bildschirme';
 }
 function pinGate() {
-  return `<div class="settings-lock-area"><section class="pin-card" aria-labelledby="pin-heading"><span class="pin-emblem">${icon('lock')}</span><h2 id="pin-heading">Einstellungen entsperren</h2><p>Vierstellige PIN eingeben.</p><form data-form="settings-unlock"><label class="field pin-label">PIN<input id="settings-pin" name="pin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" minlength="4" required autocomplete="off" aria-describedby="pin-error" autofocus></label><p id="pin-error" class="pin-error" role="alert"></p><div class="pin-keypad">${[1,2,3,4,5,6,7,8,9].map(n => btn('pin-key', String(n), String(n))).join('')}${btn('pin-clear', 'C', '', '', 'PIN löschen')}${btn('pin-key', '0', '0')}${btn('pin-back', icon('left'), '', '', 'Letzte Ziffer löschen')}</div><button class="primary pin-submit" type="submit">${icon('lock')} Entsperren</button></form><a href="./">Zurück zum Kalender</a><small>Lokale Bediensperre · sperrt nach 5 Minuten Inaktivität</small></section></div>`;
+  return `<div class="settings-lock-area"><section class="pin-card" aria-labelledby="pin-heading"><span class="pin-emblem">${icon('lock')}</span><h2 id="pin-heading">Einstellungen entsperren</h2><p>Vierstellige PIN eingeben.</p><form data-form="settings-unlock"><label class="field pin-label">PIN<input id="settings-pin" name="pin" type="password" readonly inputmode="none" pattern="[0-9]{4}" maxlength="4" minlength="4" required autocomplete="off" aria-describedby="pin-error"></label><p id="pin-error" class="pin-error" role="alert"></p><div class="pin-keypad">${[1,2,3,4,5,6,7,8,9].map(n => btn('pin-key', String(n), String(n))).join('')}${btn('pin-clear', 'C', '', '', 'PIN löschen')}${btn('pin-key', '0', '0')}${btn('pin-back', icon('left'), '', '', 'Letzte Ziffer löschen')}</div><button class="primary pin-submit" type="submit">${icon('lock')} Entsperren</button></form><a href="./">Zurück zum Kalender</a><small>Lokale Bediensperre · sperrt nach 5 Minuten Inaktivität</small></section></div>`;
 }
 document.addEventListener('click', async event => {
   const t = event.target.closest('[data-action]'); if (!t) return;
@@ -78,6 +93,17 @@ document.addEventListener('click', async event => {
     $('#pin-error').textContent = ''; pin.focus();
   }
 });
+// The read-only PIN field suppresses the Android keyboard. Keep physical
+// keyboard support within the PIN form alongside the app's touch keypad.
+document.addEventListener('keydown', event => {
+  if (event.ctrlKey || event.altKey || event.metaKey || !event.target.closest('[data-form="settings-unlock"]')) return;
+  const pin = $('#settings-pin');
+  if (!pin || !['Backspace','Delete','Enter'].includes(event.key) && !/^[0-9]$/.test(event.key)) return;
+  event.preventDefault();
+  if (event.key === 'Enter') { pin.form.requestSubmit(); return; }
+  pin.value = event.key === 'Delete' ? '' : event.key === 'Backspace' ? pin.value.slice(0,-1) : (pin.value + event.key).slice(0,4);
+  $('#pin-error').textContent = '';
+});
 document.addEventListener('input', e => {
   e.target.setCustomValidity?.('');
   if (e.target.name === 'pin') { e.target.value = e.target.value.replace(/\D/g, '').slice(0,4); $('#pin-error').textContent = ''; }
@@ -88,8 +114,16 @@ document.addEventListener('submit', async event => {
   const form = event.target;
   if (form.dataset.form === 'settings-unlock') {
     event.preventDefault();
-    if (form.elements.pin.value !== INITIAL_PIN) { $('#pin-error').textContent = 'PIN stimmt nicht. Erneut versuchen.'; form.elements.pin.value = ''; form.elements.pin.focus(); return; }
-    form.elements.pin.value = ''; unlocked = true; render(); scheduleLock(); $('h1').setAttribute('tabindex','-1'); $('h1').focus(); return;
+    if (form.dataset.saving) return;
+    const pin = form.elements.pin.value, submit = form.querySelector('[type="submit"]');
+    form.elements.pin.value = '';form.dataset.saving = 'true';submit.disabled = true;
+    try {
+      await settingsAccess.unlock(pin);
+      if (!form.isConnected) {void settingsAccess.lock().catch(()=>{});return;}
+      unlocked = true; render(); scheduleLock(); $('h1').setAttribute('tabindex','-1'); $('h1').focus();
+    } catch (error) {if (form.isConnected) {$('#pin-error').textContent = error.message;form.elements.pin.focus();}}
+    finally {delete form.dataset.saving;if (form.isConnected) submit.disabled = false;}
+    return;
   }
   if (form.dataset.form !== 'settings-page') return;
   event.preventDefault(); if (!unlocked || form.dataset.saving) return;
@@ -101,11 +135,14 @@ document.addEventListener('submit', async event => {
   let transit;
   try { transit = readTransitSettings(f); } catch (error) { toast(error.message); return; }
   const draft = structuredClone(store.data);
+  try {draft.settings.webuntisNotice=readWebUntisNotice(form);} catch(error) {activateSettingsTab(form,'school');toast(error.message);return;}
   saveTimetableSettings(timetables,draft);
+  draft.settings.timetableSubjects = usedTimetableSubjects({},readTimetableSubjects(form),subjectColorNames(form));
+  draft.settings.subjectColors = readSubjectColors(form);
   Object.assign(draft.preferences, readPagePreferences(f));
   let noteChanges;
   try {noteChanges = saveNoteSettings(form,draft);} catch (error) {toast(error.message);return;}
-  Object.assign(draft.settings, { homeUrl:raw, location:String(f.get('location')).trim(), idle:Number(f.get('idle')), dim:Number(f.get('dim')), nightDarkness:nightDarkness(f.get('nightDarkness')), ...readCalendarSettings(f), householdColors:readHouseholdColors(f), ...transit });
+  Object.assign(draft.settings, { homeUrl:raw, location:String(f.get('location')).trim(), idle:Number(f.get('idle')), dim:Number(f.get('dim')), ...nightAppearance(Object.fromEntries(f)), ...readCalendarSettings(f), householdColors:readHouseholdColors(f), ...transit });
   const submit = form.querySelector('[type="submit"]'), reload = form.querySelector('[data-action="settings-reload"]');
   form.dataset.saving = 'true'; delete form.dataset.feedback; submit.disabled = reload.disabled = true;
   $('#settings-save-status').textContent = 'Wird in der App gespeichert …';
@@ -136,7 +173,8 @@ document.addEventListener('submit', async event => {
 });
 document.addEventListener('pointerdown', scheduleLock, true);
 document.addEventListener('keydown', scheduleLock, true);
-window.addEventListener('pagehide', () => { unlocked = false; });
+window.addEventListener('pagehide', () => { unlocked = false;clearTimeout(lockTimer);void settingsAccess.lock().catch(()=>{}); });
+window.addEventListener('settings-session-expired', () => {if (unlocked) {lock();toast('Bitte die Einstellungen erneut mit PIN entsperren.');}});
 window.addEventListener('pageshow', e => { if (e.persisted) lock(); });
 window.addEventListener('icloud-connection', () => { if (unlocked) loadICloudSettings($('#icloud-settings')); });
 window.addEventListener('app-settings-status', updateSettingsStatus);

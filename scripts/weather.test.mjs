@@ -117,6 +117,25 @@ test('ten-day bars show daily millimetre totals with proportional heights and pr
   assert.match(decimalHtml,/0,35 mm Regenmenge/);assert.match(decimalHtml,/126,75 mm Regenmenge/);assert.match(decimalHtml,/>200 mm<\/text>/);
 });
 
+test('rain charts and the header widget use at least a two-millimetre scale and still expand for heavier rain', t => {
+  t.mock.method(Date, 'now', () => now);
+  for (const [amount, scale, fraction] of [[0, 2, 0], [.1, 2, .05], [1.9, 2, .95], [2, 2, 1], [2.1, 5, .42], [12, 20, .6]]) {
+    const raw = fixture();
+    raw.daily.precipitation_sum.fill(amount);
+    raw.hourly.precipitation.fill(amount);
+    const s = {...state(), data:normalizeWeather(raw, place, now)};
+    for (const [html, plotHeight] of [[weatherChart(false, s), 32], [weatherChart(true, s), 140], [weatherDayChart(s), 158]]) {
+      assert.ok(html.includes(`>${scale} mm</text>`), `visible scale for ${amount} mm`);
+      const bars = [...html.matchAll(/<rect class="weather-chart-bar"[^>]*height="([^"]+)"/g)];
+      assert.ok(bars.length > 0);
+      for (const bar of bars) assert.ok(Math.abs(Number(bar[1]) / plotHeight - fraction) < 1e-10, `proportional bar for ${amount} mm`);
+    }
+    const widgetBars = [...rainForecast(s).matchAll(/style="height:([^"%]+)%"/g)];
+    assert.equal(widgetBars.length, 12);
+    for (const bar of widgetBars) assert.ok(Math.abs(Number(bar[1]) / 100 - fraction) < 1e-10, `header bar for ${amount} mm`);
+  }
+});
+
 test('the rain widget shows today’s total and upcoming hourly amounts, independently of probabilities', t => {
   t.mock.method(Date,'now',() => now);
   const raw = fixture();raw.hourly.precipitation.fill(0);raw.hourly.precipitation[14] = 1.25;raw.daily.precipitation_sum[0] = 1.25;

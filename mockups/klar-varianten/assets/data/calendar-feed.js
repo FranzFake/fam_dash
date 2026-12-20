@@ -7,7 +7,7 @@ const notify = () => window.dispatchEvent(new Event('calendar-feed'));
 export const calendarFeed = {
   state,
   get usingICloud() { return !!state.status?.configured || !!state.status?.saved || wasICloudConfigured(); },
-  events: local => calendarFeed.usingICloud ? remote : local,
+  events: () => remote,
   async load(from, to, refresh = false) {
     if (!state.status?.configured || !state.status.connected) return;
     const key = from + '/' + to;
