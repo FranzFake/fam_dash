@@ -11,6 +11,7 @@ import { pageLayout, viewPicker } from './page-layout.js';
 import { liveEvents, timetableBounds, positionCourses, clockAt } from './data/school-events.js';
 let selectedDate = today(), live = {}, errors = {}, connected = {}, loading = new Set(), requests = {};
 let showCancelled = store.data.preferences.showCancelled !== false;
+let schoolStyle = store.data.preferences.schoolStyle;
 const name = id => id === 'oskar' ? 'Oskar' : 'Karl';
 const plan = id => live[id]?.plan || store.data.timetables[id];
 const lessonStatus = l => l.parallel ? 'Zuordnung prüfen' : l.cancelled ? 'Entfällt' : l.changed ? 'Änderung' : l.room ? (l.room === 'Halle' ? 'Sporthalle' : 'Raum ' + esc(l.room)) : '–';
@@ -41,7 +42,7 @@ function table(id) {
   }).join('')}</tbody></table>`}</div><footer class="school-card-foot"><span>${isLive ? `Live · Stand ${new Intl.DateTimeFormat('de-DE', { timeZone: 'Europe/Berlin', hour: '2-digit', minute: '2-digit' }).format(new Date(live[id].updatedAt))}` : `${p.periods.filter(v => !v.break).length} Stunden · Fächer antippen für Details`}</span>${isLive ? `<div class="school-live-actions">${btn('show-cancelled', showCancelled ? 'Ausfälle ausblenden' : 'Ausfälle anzeigen', id, 'text-button')}${btn('refresh-child', 'Aktualisieren', id, 'text-button')}</div>` : ''}</footer></section>`;
 }
 function render() {
-  const days = week(selectedDate), style = store.data.preferences.schoolStyle;
+  const days = week(selectedDate), style = schoolStyle;
   $('#app').innerHTML = pageLayout('school', 'Stundenpläne', 'Oskar & Karl · Unterricht, Räume und Pausen', '', `<div class="page-tools school-tools">${viewPicker('Stundenplan-Design', [['atelier', 'Atelier'], ['heft', 'Schulheft'], ['kontrast', 'Kontrast']], style)}<div class="school-week">${iconBtn('prev', 'left', 'Vorherige Woche')}<strong>${label(days[0], { day: 'numeric' })} – ${label(days[4], { day: 'numeric', month: 'long', year: 'numeric' })}</strong>${iconBtn('next', 'right', 'Nächste Woche')}${btn('today', 'Diese Woche')}</div></div><div class="school-two school-style-${style}" id="timetables">${table('oskar')}${table('karl')}</div>`);
 }
 function editLesson(id, row, col, readOnly = false) {
@@ -66,14 +67,14 @@ async function loadLive(id, refresh = false) {
 function navigate(n) { selectedDate = n === 0 ? today() : shift(selectedDate, n * 7); live = {}; errors = {}; render(); Object.keys(connected).filter(id => connected[id]).forEach(id => loadLive(id)); }
 document.addEventListener('click', e => {
   const t = e.target.closest('[data-action]'); if (!t) return; const a = t.dataset.action, id = t.dataset.id;
-  if (a === 'page-view') { store.data.preferences.schoolStyle = id; store.save(); render(); }
+  if (a === 'page-view') { schoolStyle = id; render(); }
   if (a === 'lesson' || a === 'live-lesson') editLesson(id, Number(t.dataset.row), Number(t.dataset.col), a === 'live-lesson');
   if (a === 'live-course') courseDetails(id, t.dataset.index);
   if (a === 'show-cancelled') { showCancelled = !showCancelled; store.data.preferences.showCancelled = showCancelled; store.save(); render(); }
   if (a === 'prev' || a === 'next' || a === 'today') navigate(a === 'prev' ? -1 : a === 'next' ? 1 : 0);
   if (a === 'refresh-child') { if ($('#modal').open) closeDialog(); loadLive(id, true); }
 });
-initDialogs(); initShell(); render(); initAppearance(() => store.data.settings); initAttention(); window.addEventListener('family-data', render); window.addEventListener('family-settings', render);
+initDialogs(); initShell(); render(); initAppearance(() => store.data.settings); initAttention(); window.addEventListener('family-data', render); window.addEventListener('family-settings', () => { schoolStyle = store.data.preferences.schoolStyle; render(); });
 webuntis.status().then(status => { if (status.apiVersion !== 2) { errors.oskar = 'Der WebUntis-Dienst benötigt die aktualisierte Version. Bis dahin wird kein ungeprüfter Klassen- oder Schulplan angezeigt.'; render(); return; } connected = Object.fromEntries(Object.entries(status.accounts).map(([id, v]) => [id, v.connected && v.scope === 'student'])); render(); Object.keys(connected).filter(id => connected[id]).forEach(id => loadLive(id)); }).catch(() => {});
 setInterval(() => { if (!document.querySelector('dialog[open]')) Object.keys(connected).filter(id => connected[id]).forEach(id => loadLive(id, true)); }, 5 * 60000);
 setInterval(async () => {

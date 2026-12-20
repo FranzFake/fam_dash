@@ -1,5 +1,16 @@
 # Änderungen
 
+## 0.3.7
+
+- Einstellungen zentral in der App speichern und zwischen Bildschirmen synchronisieren, einschließlich Kalenderlayout, Wetterort, Abfahrtsort und Stundenplänen.
+- Notizen, Hinweise, Aufgaben und Haushaltseinträge dauerhaft im App-Datenbereich speichern; vorhandene Browserdaten einmalig übernehmen.
+- Gleichzeitige Änderungen auf mehreren Bildschirmen vor Überschreiben schützen und Verbindungsfehler beim Speichern anzeigen.
+- Eigenständige Notizenübersicht, korrigiertes Speichern von Notizen und entfernte Hinweisvorschau.
+- Aufgabenwidget auf der Startseite ausblenden, wenn keine offenen Aufgaben vorhanden sind.
+- Rollierende Kalenderansicht als Standard mit Pfeilen zum wochenweisen Verschieben.
+- Wetterpopup mit stündlichem Tagesverlauf; Regenmengen in Millimetern im Tages- und Zehntagesverlauf.
+- Regenkachel öffnet zusätzlich ein Regenradar für den Wetterort mit Messzeiten, Abspielen/Pause und automatischer Aktualisierung.
+
 ## 0.3.6
 
 - Manuell aktivierter Nachtmodus bleibt bei Berührung, Seitenwechsel und Neuladen eingeschaltet.

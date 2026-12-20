@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { authorizeIngress, localApiHeaders } from './ha-ingress.mjs';
 import { createHaServer, addonOptions } from './ha-server.mjs';
 import { apiPath } from '../mockups/klar-varianten/assets/data/api-path.js';
+import { openConnectionStore } from './connection-store.mjs';
 
 const prefix = '/api/hassio_ingress/example_session-123';
 const headers = { 'x-forwarded-prefix': prefix, 'x-forwarded-host': 'homeassistant.local:8123', 'x-forwarded-proto': 'http', origin: 'http://homeassistant.local:8123', 'content-type': 'application/json', 'sec-fetch-site': 'same-origin' };
@@ -27,7 +28,7 @@ test('Ingress requires the actual Supervisor peer and rejects spoofed headers, m
 test('API paths keep the ingress prefix for static and dynamically imported browser modules and retain static hosting support', () => {
   for (const visible of ['http://localhost:3145/local/familie/', `https://home.example${prefix}/local/familie/`]) {
     const moduleUrl = visible + 'klar-varianten/assets/data/api-path.js';
-    for (const service of ['icloud', 'webuntis', 'google', 'google/tiles']) assert.equal(apiPath(service, moduleUrl), new URL(visible).pathname + 'api/' + service);
+    for (const service of ['icloud', 'webuntis', 'google', 'google/tiles', 'settings', 'organizer']) assert.equal(apiPath(service, moduleUrl), new URL(visible).pathname + 'api/' + service);
   }
   assert.equal(apiPath('icloud'), '/local/familie/api/icloud', 'Node module tests retain their existing endpoint');
 });
@@ -50,7 +51,7 @@ test('HTTP ingress serves only built files, keeps redirects relative, protects A
     await writeFile(path.join(root, 'klar-varianten/index.html'), '<title>calendar</title>');
     await writeFile(path.join(root, '.env'), secret);
     await writeFile(path.join(root, 'options.json'), secret);
-    server = await createHaServer({ root, supervisorIp: '127.0.0.1', options: { google_routes_key: secret }, fetchImpl: () => { throw Error('External provider must not be called by this test'); } });
+    server = await createHaServer({ root, supervisorIp: '127.0.0.1', connectionStore:await openConnectionStore(path.join(root,'connections')), options: { google_routes_key: secret }, fetchImpl: () => { throw Error('External provider must not be called by this test'); } });
     await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
     const base = 'http://127.0.0.1:' + server.address().port;
     const get = (route, init = {}) => fetch(base + route, { ...init, headers: { ...headers, ...init.headers }, redirect: 'manual' });
@@ -77,6 +78,14 @@ test('HTTP ingress serves only built files, keeps redirects relative, protects A
     assert.equal(invalid.status, 400, 'Trusted browser JSON reaches the existing API guard and input validation');
     const nonJson = await get('/local/familie/api/icloud/connect', { method: 'POST', headers: { 'content-type': 'text/plain' }, body: '{}' });
     assert.equal(nonJson.status, 403);
+    const appSettings = await get('/local/familie/api/settings', {method:'POST',body:JSON.stringify({revision:0,values:{hourHeight:96,nightDarkness:70}})});
+    assert.equal(appSettings.status,200,'Shared settings work through the same ingress authorization');
+    assert.deepEqual((await (await get('/local/familie/api/settings')).json()).values,{hourHeight:96,nightDarkness:70});
+    assert.equal((await get('/local/familie/api/settings',{method:'POST',headers:{origin:'https://attacker.example'},body:'{}'})).status,403);
+    const sharedTask = await get('/local/familie/api/organizer',{method:'POST',body:JSON.stringify({operationId:'ingress-task-create',type:'records',changes:[{kind:'tasks',id:'test-task',version:0,value:{id:'test-task',title:'Testaufgabe',description:'',assignees:['Testperson'],dueAt:'',done:false,attention:'none',alertSeenAt:''}}]})});
+    assert.equal(sharedTask.status,200,'App content uses the authenticated ingress and durable store');
+    assert.equal((await (await get('/local/familie/api/organizer')).json()).data.tasks[0].title,'Testaufgabe');
+    assert.equal((await get('/local/familie/api/organizer',{method:'POST',headers:{origin:'https://attacker.example'},body:'{}'})).status,403);
     const csrf = await get('/local/familie/api/webuntis/disconnect', { method: 'POST', headers: { origin: 'https://attacker.example' }, body: '{"child":"oskar"}' });
     assert.equal(csrf.status, 403);
     assert.equal((await fetch(base + '/local/familie/')).status, 403, 'No ingress metadata gives no page access');

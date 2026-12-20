@@ -2,20 +2,9 @@ import { esc } from './ui.js';
 import { routeTraffic } from './data/google-route-traffic.js';
 import { placeRouteLabels } from './google-route-label-layout.js';
 import { apiPath } from './data/api-path.js';
+import { loadLeaflet } from './leaflet-loader.js';
 
 const api=apiPath('google/tiles');
-let vendor;
-function loadLeaflet(){
-  if(window.L)return Promise.resolve(window.L);
-  if(!vendor)vendor=new Promise((resolve,reject)=>{
-    const style=document.createElement('link');style.rel='stylesheet';style.href=new URL('./vendor/leaflet/leaflet.css',import.meta.url).href;
-    const script=document.createElement('script');script.src=new URL('./vendor/leaflet/leaflet.js',import.meta.url).href;
-    const loaded=[new Promise((yes,no)=>{style.onload=yes;style.onerror=no;}),new Promise((yes,no)=>{script.onload=yes;script.onerror=no;})];
-    document.head.append(style,script);
-    Promise.all(loaded).then(()=>resolve(window.L),()=>{style.remove();script.remove();vendor=null;reject(Error('Kartenansicht konnte nicht geladen werden.'));});
-  });
-  return vendor;
-}
 async function json(url,signal){
   const response=await fetch(url,{signal,credentials:'same-origin',cache:'no-store'});
   let value;try{value=await response.json();}catch{throw Error('Google-Kartenbrücke nicht erreichbar.');}

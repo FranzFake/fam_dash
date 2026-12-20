@@ -1,6 +1,8 @@
+import { initNoteEditor } from './note-editor.js';
 import { store } from './data/store.js';
 import { weatherFeed, initWeather } from './data/weather.js';
-import { weatherHeader, weatherDetails } from './weather-view.js';
+import { weatherHeader } from './weather-view.js';
+import { openWeatherDialog } from './weather-dialog.js';
 import { rewardCard } from './rewards-view.js';
 import { calendarReturn, rememberCalendar } from './calendar-return.js';
 import { today, dateObj, shift, week, label, timeNow, mins, validDate, monthShift } from './dates.js';
@@ -8,7 +10,7 @@ import { $, esc, people, person, btn, iconBtn, field, dialog, closeDialog, toast
 import { icon } from './icons.js';
 import { initAppearance } from './appearance.js';
 import { navigation as sharedNavigation, initShell, settings as sharedSettings } from './shell.js';
-import { noteCard, attentionFields, initAttention } from './attention.js';
+import { noteCard, initAttention } from './attention.js';
 import { taskPeople, taskState, countdown } from './data/organizer.js';
 import { calendarFeed } from './data/calendar-feed.js';
 import { editICloudEvent, initICloudEditor } from './icloud-editor.js';
@@ -20,16 +22,16 @@ import { followCalendarNow, watchCalendarScroll, resumeCalendarFollow } from './
 
 const params = new URLSearchParams(location.search);
 const requestedMode = params.get('view') === 'workweek' ? 'rolling' : params.get('view');
-const state = { mode: ['day', 'rolling', 'week', 'month'].includes(requestedMode) ? requestedMode : 'week', date: validDate(params.get('date')) ? params.get('date') : today(), filters: new Set(people.map(p => p.id)) };
+const state = { mode: ['day', 'rolling', 'week', 'month'].includes(requestedMode) ? requestedMode : 'rolling', date: validDate(params.get('date')) ? params.get('date') : today(), filters: new Set(people.map(p => p.id)) };
 const data = () => store.data;
 const preferences = () => calendarPreferences(data().settings);
-const rollingDates = () => Array.from({ length: preferences().rollingDays }, (_, i) => shift(today(), i));
+const rollingDates = () => Array.from({ length: preferences().rollingDays }, (_, i) => shift(state.date, i));
 let renderedDay = today();
 let entryScroll = calendarReturn().href === './' + location.pathname.split('/').at(-1) + location.search + location.hash ? calendarReturn().scroll : null;
 const allEvents = () => calendarFeed.events(data().events);
 const events = (date, calendar) => allEvents().filter(e => e.date === date && state.filters.has(e.calendar) && (!calendar || calendar === e.calendar)).sort((a, b) => a.time.localeCompare(b.time));
 function visibleRange() {
-  if (state.mode === 'rolling') return [today(), shift(today(), preferences().rollingDays)];
+  if (state.mode === 'rolling') return [state.date, shift(state.date, preferences().rollingDays)];
   if (state.mode === 'day') return [state.date, shift(state.date, 1)];
   if (state.mode === 'month') return [week(state.date.slice(0, 8) + '01')[0], shift(week(shift(monthShift(state.date, 1), -1))[6], 1)];
   return [week(state.date)[0], shift(week(state.date)[6], 1)];
@@ -56,9 +58,9 @@ function sourceControl() {
   return `<span class="calendar-source ${cloud && !feed.error ? 'connected' : ''}">${icon('cloud')}<span>${text}</span></span>${cloud && feed.status?.configured ? iconBtn('icloud-refresh', 'refresh', 'Kalender aktualisieren', '', 'calendar-refresh') : ''}`;
 }
 function calendar() {
-  return `<section class="calendar-card" id="calendar" tabindex="-1" aria-label="Familienkalender"><div class="calendar-toolbar"><div class="calendar-title-group"><h2>${rangeTitle()}</h2><div class="calendar-header-meta"><span class="kw-label">${calendarMeta()}</span>${calendarFilters()}</div></div><div class="calendar-paging">${state.mode === 'rolling' ? '' : `${iconBtn('prev', 'left', 'Vorheriger Zeitraum')}${iconBtn('next', 'right', 'Nächster Zeitraum')}${btn('today', 'Heute', '', 'today-button')}`}</div><div class="view-switch" role="group" aria-label="Kalenderansicht">${[['day', 'Tag'], ['rolling', `Rollierend · ${preferences().rollingDays} Tage ab heute`], ['week', 'Woche'], ['month', 'Monat']].map(([id, name]) => `<button class="icon-button" data-action="mode" data-id="${id}" aria-label="${name}" title="${name}" aria-pressed="${state.mode === id}">${icon(id)}</button>`).join('')}</div>${calendarCanWrite() ? btn('add-event', icon('plus') + '<span>Termin</span>', '', 'primary') : '<span class="calendar-access-label" title="Bearbeiten unter Einstellungen → Kalender freigeben">' + icon('lock') + ' Nur Lesen</span>'}</div><div class="calendar-body ${state.mode === 'month' ? 'month-body' : ''}">${state.mode === 'month' ? monthGrid() : timeGrid()}</div></section>`;
+  return `<section class="calendar-card" id="calendar" tabindex="-1" aria-label="Familienkalender"><div class="calendar-toolbar"><div class="calendar-title-group"><h2>${rangeTitle()}</h2><div class="calendar-header-meta"><span class="kw-label">${calendarMeta()}</span>${calendarFilters()}</div></div><div class="calendar-paging">${iconBtn('prev', 'left', state.mode === 'rolling' ? 'Eine Woche zurück' : 'Vorheriger Zeitraum')}${iconBtn('next', 'right', state.mode === 'rolling' ? 'Eine Woche vor' : 'Nächster Zeitraum')}${btn('today', 'Heute', '', 'today-button')}</div><div class="view-switch" role="group" aria-label="Kalenderansicht">${[['day', 'Tag'], ['rolling', `Rollierend · ${preferences().rollingDays} Tage`], ['week', 'Woche'], ['month', 'Monat']].map(([id, name]) => `<button class="icon-button" data-action="mode" data-id="${id}" aria-label="${name}" title="${name}" aria-pressed="${state.mode === id}">${icon(id)}</button>`).join('')}</div>${calendarCanWrite() ? btn('add-event', icon('plus') + '<span>Termin</span>', '', 'primary') : '<span class="calendar-access-label" title="Bearbeiten unter Einstellungen → Kalender freigeben">' + icon('lock') + ' Nur Lesen</span>'}</div><div class="calendar-body ${state.mode === 'month' ? 'month-body' : ''}">${state.mode === 'month' ? monthGrid() : timeGrid()}</div></section>`;
 }
-function calendarMeta() { return state.mode === 'rolling' ? `${preferences().rollingDays} Tage ab heute` : `KW ${weekNumber(state.date)}`; }
+function calendarMeta() { return state.mode === 'rolling' ? `${preferences().rollingDays} Tage ab ${state.date === today() ? 'heute' : label(state.date, { day: 'numeric', month: 'short' })}` : `KW ${weekNumber(state.date)}`; }
 function weekNumber(d) { const x = dateObj(d); x.setUTCDate(x.getUTCDate() + 4 - (x.getUTCDay() || 7)); return Math.ceil((((x - new Date(Date.UTC(x.getUTCFullYear(), 0, 1))) / 86400000) + 1) / 7); }
 const weekendClass = date => [0, 6].includes(dateObj(date).getUTCDay()) ? 'is-weekend' : '';
 const calendarColumns = () => state.mode === 'day' ? people.filter(p => state.filters.has(p.id)).map(p => ({ date: state.date, calendar: p.id, name: p.name })) : (state.mode === 'rolling' ? rollingDates() : week(state.date)).map(date => ({ date }));
@@ -101,13 +103,15 @@ function monthGrid() {
 }
 function taskRow(t, type) { return `<label class="task-row"><input type="checkbox" data-check="${type}" data-id="${esc(t.id)}" ${t.done ? 'checked' : ''}><span>${esc(t.title)}${t.person ? `<small>${person(t.person).name}</small>` : ''}</span></label>`; }
 function notes() {
-  return `<aside class="notes-column" id="notes" aria-label="Notizen und Hinweise"><div class="section-heading"><h2>Notizen & Hinweise</h2><div class="heading-actions">${iconBtn('attention-gallery', 'bell', 'Designideen für Hinweise')}${iconBtn('add-note', 'plus', 'Notiz hinzufügen')}</div></div><div class="notes-stack">${[...data().notes].sort((a, b) => Number(b.important) - Number(a.important)).map(noteCard).join('') || '<p class="empty-state">Keine Notizen vorhanden.</p>'}</div>${rewardCard()}<section class="task-card"><div class="section-heading"><h2>Aufgaben <span>${data().tasks.filter(t => !t.done).length}</span></h2><a class="icon-button" href="./aufgaben.html" aria-label="Aufgabenseite öffnen">${icon('arrow')}</a></div>${data().tasks.filter(t => !t.done).slice(0, 2).map(t => `<a href="./aufgaben.html" class="dashboard-task task-${taskState(t)}" data-dashboard-task="${esc(t.id)}"><i class="dot"></i><span>${esc(t.title)}<small>${esc(taskPeople(t))} · ${esc(countdown(t))}</small></span>${icon('right')}</a>`).join('') || '<p class="empty-state">Keine offenen Aufgaben.</p>'}</section></aside>`;
+  const tasks = data().tasks.filter(t => !t.done);
+  const taskCard = tasks.length ? `<section class="task-card"><div class="section-heading"><h2>Aufgaben <span>${tasks.length}</span></h2><a class="icon-button" href="./aufgaben.html" aria-label="Aufgabenseite öffnen">${icon('arrow')}</a></div>${tasks.slice(0, 2).map(t => `<a href="./aufgaben.html" class="dashboard-task task-${taskState(t)}" data-dashboard-task="${esc(t.id)}"><i class="dot"></i><span>${esc(t.title)}<small>${esc(taskPeople(t))} · ${esc(countdown(t))}</small></span>${icon('right')}</a>`).join('')}</section>` : '';
+  return `<aside class="notes-column" id="notes" aria-label="Notizen und Hinweise"><div class="section-heading"><h2>Notizen & Hinweise</h2><div class="heading-actions">${iconBtn('add-note', 'plus', 'Notiz hinzufügen')}</div></div><div class="notes-stack">${[...data().notes].sort((a, b) => Number(b.important) - Number(a.important)).map(noteCard).join('') || '<p class="empty-state">Keine Notizen vorhanden.</p>'}</div>${rewardCard()}${taskCard}</aside>`;
 }
 function render() {
   const scroller = $('.calendar-time-layout'), oldGrid = $('.time-grid'), oldColumn = $('.day-column');
   const scroll = scroller && oldColumn ? { key: oldGrid.dataset.scrollKey, left: scroller.scrollLeft, hours: scroller.scrollTop / (oldColumn.getBoundingClientRect().height / Number(oldGrid.dataset.hours)) } : entryScroll;
   entryScroll = null;
-  if (state.mode === 'rolling') state.date = today();
+  if (state.mode === 'rolling' && state.date === renderedDay) state.date = today();
   renderedDay = today();
   $('#app').innerHTML = `<div class="app-shell kompakt">${navigation()}<main class="main">${header()}<div class="workspace">${calendar()}${notes()}</div></main></div>`;
   $('#calendar .calendar-paging').insertAdjacentHTML('beforebegin', `<div class="calendar-source-controls">${sourceControl()}</div>`);
@@ -122,7 +126,7 @@ function render() {
   window.dispatchEvent(new Event('family-render'));
   queueMicrotask(() => calendarFeed.load(...visibleRange()));
 }
-function eventEditor(id = '', date = state.mode === 'rolling' ? today() : state.date, calendar = 'family') {
+function eventEditor(id = '', date = state.date, calendar = 'family') {
   const remote = allEvents().find(e => e.id === id);
   if (remote?.source === 'icloud' || calendarFeed.usingICloud) return editICloudEvent(remote, date, calendar);
   const existing = data().events.find(e => e.id === id), e = existing || { title: '', date, calendar, time: '14:00', end: '15:00', location: '', description: '' };
@@ -134,37 +138,30 @@ function eventEditor(id = '', date = state.mode === 'rolling' ? today() : state.
   dialog(existing ? 'Termin bearbeiten' : 'Neuer Termin', `<form data-form="event" data-id="${esc(id)}">${field('title', 'Titel', e.title, 'text', 'required maxlength="100" autofocus')}<div class="field-row">${field('date', 'Datum', e.date, 'date', 'required')}<label class="field">Kalender<select name="calendar">${people.map(p => `<option value="${p.id}" ${p.id === e.calendar ? 'selected' : ''}>${p.name}</option>`).join('')}</select></label></div><div class="field-row">${field('time', 'Von', e.time, 'time', 'required min="07:00" max="20:45"')}${field('end', 'Bis', e.end, 'time', 'required min="07:15" max="21:00"')}</div>${field('location', 'Ort', e.location, 'text', 'maxlength="120"')}<label class="field">Beschreibung<textarea name="description" maxlength="2000">${esc(e.description)}</textarea></label><div class="form-actions">${existing ? btn('delete-event', 'Löschen', id, 'danger') : ''}${btn('close', 'Abbrechen')}<button type="submit" class="primary">Speichern</button></div></form>`);
   attachJourneyAction(e);
 }
-function noteEditor(id = '') {
-  const existing = data().notes.find(n => n.id === id), n = existing || { title: '', text: '', color: 'yellow', important: false, animate: false };
-  dialog(existing ? 'Notiz bearbeiten' : 'Neue Notiz', `<form data-form="note" data-id="${esc(id)}">${field('title', 'Titel', n.title, 'text', 'required maxlength="100" autofocus')}<label class="field">Text<textarea name="text" required maxlength="2000">${esc(n.text)}</textarea></label><label class="field">Farbe<select name="color">${[['yellow', 'Gelb'], ['blue', 'Blau'], ['coral', 'Koralle'], ['green', 'Grün']].map(([v, t]) => `<option value="${v}" ${v === n.color ? 'selected' : ''}>${t}</option>`).join('')}</select></label><label class="task-row"><input type="checkbox" name="important" ${n.important ? 'checked' : ''}><span>Als wichtig hervorheben</span></label>${attentionFields(n)}<div class="form-actions">${existing ? btn('delete-note', 'Löschen', id, 'danger') : ''}${btn('close', 'Abbrechen')}<button type="submit" class="primary">Speichern</button></div></form>`, true);
-}
 function listDialog(type) {
   dialog(type === 'tasks' ? 'Aufgaben' : 'Einkaufsliste', `<div class="dialog-list">${data()[type].map(t => taskRow(t, type)).join('') || '<p class="empty-state">Liste ist leer.</p>'}</div><form data-form="list" data-type="${type}">${field('title', type === 'tasks' ? 'Neue Aufgabe' : 'Neuer Artikel', '', 'text', 'required maxlength="120" autofocus')}${type === 'tasks' ? `<label class="field">Zugeordnet zu<select name="person">${people.map(p => `<option value="${p.id}">${p.name}</option>`).join('')}</select></label>` : ''}<div class="form-actions">${btn('clear-done', 'Erledigte entfernen', type)}<button class="primary" type="submit">Hinzufügen</button></div></form>`);
 }
 function settings() { sharedSettings(); }
-function weatherDialog() { dialog('Wetter', `<div data-weather-dialog>${weatherDetails()}</div>`, true); }
 
 document.addEventListener('click', event => {
   const t = event.target.closest('[data-action]'); if (!t) return;
   const a = t.dataset.action, id = t.dataset.id;
   if (['mode','today','day','prev','next'].includes(a)) resumeCalendarFollow();
-  if (a === 'mode') { state.mode = id; render(); }
-  if ((a === 'prev' || a === 'next') && state.mode !== 'rolling') { const n = a === 'prev' ? -1 : 1; state.date = state.mode === 'month' ? monthShift(state.date, n) : shift(state.date, n * (state.mode === 'day' ? 1 : 7)); render(); }
+  if (a === 'mode') { if (id === 'rolling' && state.mode !== 'rolling') state.date = today(); state.mode = id; render(); }
+  if (a === 'prev' || a === 'next') { const n = a === 'prev' ? -1 : 1; state.date = state.mode === 'month' ? monthShift(state.date, n) : shift(state.date, n * (state.mode === 'day' ? 1 : 7)); render(); }
   if (a === 'today') { state.date = today(); render(); }
   if (a === 'day') { state.date = id; state.mode = 'day'; render(); }
   if (a === 'filter') { state.filters.has(id) ? state.filters.delete(id) : state.filters.add(id); render(); }
   if (a === 'calendar') $('#calendar').focus();
-  if (a === 'notes') { $('#notes').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); $('.notes-column [data-action="add-note"]').focus(); }
+  if (a === 'notes') location.href = './notizen.html';
   if (a === 'event' || a === 'add-event') eventEditor(a === 'event' ? id : '');
   if (a === 'icloud-refresh') calendarFeed.load(...visibleRange(), true);
-  if (a === 'edit-note' || a === 'add-note') noteEditor(a === 'edit-note' ? id : '');
-  if (a === 'important') { const n = data().notes.find(x => x.id === id); n.important = !n.important; n.acknowledgedAt = ''; persist(); render(); }
   if (a === 'delete-event' && !calendarCanWrite()) { toast('Der Kalender ist im Lesemodus.'); return; }
-  if (a === 'delete-event' || a === 'delete-note') { const key = a === 'delete-event' ? 'events' : 'notes'; data()[key] = data()[key].filter(x => x.id !== id); persist(); closeDialog(); render(); }
+  if (a === 'delete-event') { data().events = data().events.filter(x => x.id !== id); persist(); closeDialog(); render(); }
   if (a === 'tasks' || a === 'shopping') location.href = a === 'tasks' ? './aufgaben.html' : './einkauf.html';
-  if (a === 'clear-done') { data()[id] = data()[id].filter(x => !x.done); persist(); render(); listDialog(id); }
+  if (a === 'clear-done' && id === 'shopping') { data()[id] = data()[id].filter(x => !x.done); persist(); render(); listDialog(id); }
   if (a === 'settings') settings();
-  if (a === 'weather') weatherDialog();
+  if (a === 'weather' || a === 'weather-radar') openWeatherDialog({ radar: a === 'weather-radar' });
   if (a === 'weather-refresh') weatherFeed.load(data().settings.location, { force: true });
   if (a === 'home') { const url = safeUrl(data().settings.homeUrl); if (data().settings.homeUrl && url) window.open(url, '_blank', 'noopener,noreferrer'); else settings(); }
 });
@@ -172,25 +169,22 @@ document.addEventListener('dblclick', event => { const col = event.target.closes
 document.addEventListener('change', event => {
   const t = event.target; if (!t.dataset.check) return;
   const item = data()[t.dataset.check].find(x => x.id === t.dataset.id); if (!item) return;
+  if (t.dataset.check === 'tasks') {location.href = './aufgaben.html';return;}
   item.done = t.checked; store.save(); render(); if ($('#modal').open) listDialog(t.dataset.check);
 });
 document.addEventListener('input', event => { const t = event.target; t.setCustomValidity?.(''); if (t.form?.dataset.form === 'event') t.form.elements.end.setCustomValidity(''); if (t.name === 'dim') $('#dim-value').textContent = t.value + '%'; });
 document.addEventListener('submit', event => {
-  const form = event.target, kind = form.dataset.form; if (!['event', 'note', 'list'].includes(kind)) return; event.preventDefault(); const f = new FormData(form);
+  const form = event.target, kind = form.dataset.form; if (!['event', 'list'].includes(kind)) return; event.preventDefault(); const f = new FormData(form);
   if (kind === 'event') {
     if (!calendarCanWrite()) { toast('Der Kalender ist im Lesemodus.'); return; }
     const time = String(f.get('time')), end = String(f.get('end')); if (end <= time) { form.elements.end.setCustomValidity('Das Ende muss nach dem Beginn liegen.'); form.elements.end.reportValidity(); return; }
     const value = { id: form.dataset.id || crypto.randomUUID(), title: String(f.get('title')).trim(), date: String(f.get('date')), calendar: String(f.get('calendar')), time, end, location: String(f.get('location')).trim(), description: String(f.get('description')).trim() };
     if (!value.title || !validDate(value.date)) return; const i = data().events.findIndex(e => e.id === value.id); if (i < 0) data().events.push(value); else data().events[i] = value; state.date = value.date;
   }
-  if (kind === 'note') {
-    const value = { id: form.dataset.id || crypto.randomUUID(), title: String(f.get('title')).trim(), text: String(f.get('text')).trim(), updatedAt: new Date().toISOString(), color: String(f.get('color')), important: f.has('important'), attention: String(f.get('attention') || 'none'), acknowledgedAt: '' }; if (!value.title || !value.text) return;
-    const i = data().notes.findIndex(n => n.id === value.id); if (i < 0) data().notes.push(value); else data().notes[i] = value;
-  }
-  if (kind === 'list') { const title = String(f.get('title')).trim(); if (!title) return; data()[form.dataset.type].push({ id: crypto.randomUUID(), title, done: false, ...(f.has('person') ? { person: String(f.get('person')) } : {}) }); persist(); render(); listDialog(form.dataset.type); return; }
+  if (kind === 'list') { if (form.dataset.type === 'tasks') {location.href = './aufgaben.html';return;} const title = String(f.get('title')).trim(); if (!title) return; data()[form.dataset.type].push({ id: crypto.randomUUID(), title, done: false, ...(f.has('person') ? { person: String(f.get('person')) } : {}) }); persist(); render(); listDialog(form.dataset.type); return; }
   persist(); closeDialog(); render();
 });
-initDialogs(); initShell(); initICloudEditor(); render(); initAttention(); initAppearance(() => data().settings);
+initDialogs(); initShell(); initNoteEditor(); initICloudEditor(); render(); initAttention(); initAppearance(() => data().settings);
 window.addEventListener('calendar-feed', render);
 window.addEventListener('icloud-events-changed', event => { if (event.detail?.date) state.date = event.detail.date; render(); });
 calendarFeed.init(visibleRange);
@@ -198,9 +192,8 @@ window.addEventListener('family-data', render);
 window.addEventListener('family-settings', render);
 weatherFeed.subscribe(() => {
   // Refresh only the weather: calendar scroll positions and open forms stay intact.
-  const overview = $('.weather-outlook'), details = $('[data-weather-dialog]');
+  const overview = $('.weather-outlook');
   if (overview) overview.innerHTML = clock() + weatherHeader();
-  if (details) details.innerHTML = weatherDetails();
 });
 initWeather(() => data().settings.location);
 const refreshLocalEventAccess = () => {

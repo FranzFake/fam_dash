@@ -2,7 +2,9 @@
 .weather-outlook { min-height:90px; padding-block:10px; }
 .weather-outlook .clock-block,.weather-outlook>.weather-current { flex-shrink:0; }
 .weather-outlook .rain-widget { flex-shrink:0; padding:0 20px; }
-.weather-outlook .rain-bars { width:64px; gap:4px; margin-left:14px; }
+.weather-outlook .rain-bars { width:64px; gap:2px; margin-left:14px; }
+.weather-outlook .rain-bars i { min-height:0; }
+.weather-outlook .rain-bars .weather-missing { min-height:1px; background:transparent; border-bottom:1px dashed var(--muted); }
 .weather-chart { flex:1; min-width:0; padding-left:20px; }
 .weather-chart-caption { display:flex; align-items:center; justify-content:space-between; gap:12px; color:var(--muted); font-size:10px; line-height:14px; }
 .weather-chart-caption>strong { font-size:11px; color:var(--ink); font-weight:650; }
@@ -29,6 +31,13 @@
 :root[data-appearance=night] .weather-chart { --temperature-line:#efb75e; --temperature-ink:#f5c77e; --rain-fill:var(--night-rain-fill,#36527d); }
 .weather-chart-detail { border-top:1px solid var(--line); padding:14px 0 0; }
 .weather-chart-detail .weather-chart-svg { height:184px; min-width:580px; }
+.weather-day-chart .weather-chart-svg { height:248px; min-width:640px; }
+.weather-day-chart .weather-chart-caption { flex-wrap:wrap; row-gap:8px; margin-bottom:8px; }
+.weather-day-chart .weather-chart-caption>strong { font-size:13px; }
+.weather-day-chart .weather-chart-legend { display:flex; flex-wrap:wrap; }
+.weather-chart-current-hour { fill:var(--soft); }
+.weather-chart-rain-value { fill:var(--accent); font-size:10px; font-variant-numeric:tabular-nums; }
+.weather-hourly-hint { color:var(--muted); font-size:11px; line-height:1.6; margin:8px 0 18px; }
 .weather-outlook-title { margin:20px 0 10px; font-size:13px; font-weight:650; }
 .weather-current>span:not(.high-low) { max-width:175px; }
 .weather-location { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
@@ -43,6 +52,24 @@
 .weather-source { color:var(--muted); font-size:10px; line-height:1.6; margin-top:12px; }
 .weather-dialog .forecast { overflow-x:auto; gap:18px; }
 .weather-dialog .forecast>div { flex-shrink:0; }
+dialog:has([data-weather-radar]) { width:min(960px,calc(100vw - 32px)); }
+.rain-radar { margin-bottom:22px; border-bottom:1px solid var(--line); padding-bottom:14px; }
+.rain-radar header { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:12px; }
+.rain-radar h3 { display:flex; align-items:center; gap:8px; font-size:17px; margin:0 0 4px; }
+.rain-radar header p { margin:0; color:var(--muted); font-size:12px; }
+.rain-radar header button { min-width:44px; min-height:44px; }
+.rain-radar-map { height:clamp(240px,35dvh,380px); border-radius:12px; background:var(--canvas); isolation:isolate; }
+.rain-radar .leaflet-control-zoom a { width:44px; height:44px; line-height:44px; background:var(--panel); color:var(--ink); }
+.rain-radar .leaflet-control-attribution { font-size:10px; }
+.rain-radar-status { min-height:22px; font-size:12px; color:var(--muted); margin:10px 0 4px; }
+.rain-radar-controls { display:flex; align-items:center; gap:10px; }
+.rain-radar-controls button { min-height:44px; min-width:44px; flex-shrink:0; }
+.rain-radar-timeline { flex:1; min-width:60px; font-size:10px; color:var(--muted); }
+.rain-radar-timeline input { width:100%; min-height:40px; padding:0; display:block; accent-color:var(--accent); cursor:pointer; }
+.rain-radar-source { font-size:10px; line-height:1.7; color:var(--muted); margin:8px 0 0; }
+.rain-radar-source a { color:var(--accent); text-decoration:underline; }
+:root[data-appearance=night] .rain-radar-map .leaflet-tile-pane { filter:brightness(.7); }
+@media(max-width:500px) { .rain-radar-controls { gap:6px; }.rain-radar-controls button { padding-inline:10px; } }
 .weather-missing { opacity:.25; }
 @media(max-width:1550px) { .weather-outlook>.weather-current { padding:0 18px; gap:10px; }.weather-outlook>.weather-current .high-low { display:none; }.weather-outlook .rain-widget { padding:0 16px; }.weather-outlook .rain-bars { display:none; }.weather-chart { padding-left:14px; } }
 @media(max-width:1100px) { .weather-outlook>.weather-current>span { display:none; }.weather-chart-legend { gap:9px; } }
@@ -163,12 +190,6 @@
 .attention-sample { padding:18px; border:1px solid var(--line); border-radius:10px; margin-top:14px; background:var(--coral-bg); color:var(--coral-ink); }
 .attention-sample strong,.attention-sample small { display:block; }
 .attention-sample small { margin-top:6px; line-height:1.5; font-size:11px; }
-.attention-gallery { display:grid; grid-template-columns:1fr 1fr; gap:16px; margin:20px 2px 2px; }
-.attention-demo { padding:22px; border:1px solid var(--line); border-radius:13px; background:var(--coral-bg); color:var(--coral-ink); display:flex; flex-direction:column; gap:12px; }
-.attention-demo>.icon { width:28px; height:28px; }
-.attention-demo h3 { font-size:18px; }
-.attention-demo p { font-size:12px; line-height:1.6; flex:1; }
-.attention-demo button { align-self:flex-start; color:inherit; background:transparent; border-color:currentColor; }
 dialog.notice-focus { width:min(850px,calc(100vw - 48px)); padding:56px 70px 44px; text-align:center; border:1px solid #ed9b9e; box-shadow:0 25px 140px #0005,0 0 0 7px #dc48551c; }
 .notice-focus::backdrop { background:#50555db5; backdrop-filter:grayscale(1) blur(5px); }
 .focus-symbol { display:grid; place-items:center; width:80px; height:80px; margin:0 auto 24px; border-radius:24px; background:var(--coral-bg); color:var(--coral-ink); }
@@ -478,7 +499,7 @@ dialog.notice-focus { width:min(850px,calc(100vw - 48px)); padding:56px 70px 44p
   .school-tools .school-week { width:100%; justify-content:space-between; }.school-table { min-width:570px; }
   .school-table-wrap { overflow:auto; }.school-card-head { padding:16px 12px; }.child-avatar { width:44px; height:44px; }
   .school-head-right .source-pill { display:none; }.school-card-head h2 { font-size:23px; }.school-card-head p { font-size:10px; }
-  .attention-gallery { grid-template-columns:1fr; }.attention-picker { grid-template-columns:repeat(3,1fr); }
+  .attention-picker { grid-template-columns:repeat(3,1fr); }
   dialog.notice-focus { padding:35px 25px; }.notice-focus h2 { font-size:30px; }.notice-focus p { font-size:17px; }
   .focus-actions { flex-direction:column; gap:10px; }.timer-presets { gap:5px; }
 }
@@ -510,3 +531,5 @@ dialog.notice-focus { width:min(850px,calc(100vw - 48px)); padding:56px 70px 44p
 .calendar-card .dot,.icloud-mapping :is(.family,.oskar,.karl) .dot {
   background:var(--calendar-color); box-shadow:0 0 0 1px var(--line);
 }
+
+.app-content-status{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);z-index:10000;max-width:min(680px,85vw);margin:0;padding:10px 18px;border:1px solid #b47622;border-radius:12px;background:#fff0d5;color:#663d08;font-size:14px;box-shadow:0 3px 18px #0002}.app-content-status[hidden]{display:none}

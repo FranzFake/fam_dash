@@ -1,4 +1,4 @@
-// Local display preferences, independent of iCloud metadata and subject colors.
+// Application display preferences, independent of iCloud metadata and subject colors.
 export const defaultCalendarColors = Object.freeze({ family: '#237d60', oskar: '#3767cc', karl: '#9250a4' });
 
 export function calendarColors(value) {

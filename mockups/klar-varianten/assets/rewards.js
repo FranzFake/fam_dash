@@ -1,3 +1,4 @@
+import { recordId } from './data/record-id.js';
 import { rewards } from './data/rewards.js';
 import { winnerChips, monthLabel, personCircle } from './rewards-view.js';
 import { today, shift, monthShift, week, label, validDate } from './dates.js';
@@ -12,7 +13,7 @@ const params=new URLSearchParams(location.search);
 const rewardPeople=rewards.people;
 let activity=rewards.activity(params.get('taetigkeit')).id;
 let selected=validDate(params.get('tag')) && params.get('tag')<=today()?params.get('tag'):today(),month=selected.slice(0,7);
-let pickerOpen=false,changing=false;
+let pickerOpen=false,changing=false, retryRewardChange=null;
 const current=()=>rewards.activity(activity);
 function totalsDay(date){const counts=rewards.dayCounts(activity,date);return rewardPeople.map(p=>({...p,count:counts[p.id]}));}
 function calendar(){
@@ -29,7 +30,7 @@ function summaryCard(period){
 function history(){const past=rewards.wins(activity);return `<section class="reward-history"><h3>${icon('trophy')} Bisherige Monatssiege</h3>${winnerChips(activity)}<div class="reward-history-list">${past.map(h=>`<button data-action="reward-month" data-id="${h.month}"><span>${monthLabel(h.month)}</span><strong>${h.leaders.map(p=>p.name).join(' & ')}</strong><small>${h.leaders.length>1?'Gleichstand · ':''}${h.counts.map(p=>p.count).join(' : ')}</small></button>`).join('')||'<p class="hint">Noch kein abgeschlossener Monat.</p>'}</div><p class="reward-history-note">Nur abgeschlossene Monate zählen. Bei Gleichstand gewinnen alle mit dem Höchstwert.</p></section>`;}
 function render(){
   const a=current(),summary=rewards.summary(activity,month),closed=month<today().slice(0,7);
-  $('#app').innerHTML=pageLayout('rewards','Belohnungen','Monatskalender & Jahresübersicht',`<a class="reward-back" href="./">${icon('left')} Kalender</a>${btn('reward-open-picker',icon('plus')+' Eintragen','','primary')}`,`<div class="reward-detail-page reward-initials-calendar reward-concept-duell"><div class="reward-activity-tabs" role="group" aria-label="Tätigkeit auswählen">${rewards.data.activities.map(item=>`<button data-action="reward-activity" data-id="${esc(item.id)}" aria-pressed="${item.id===activity}">${icon(item.icon)}${esc(item.name)}</button>`).join('')}${btn('reward-activity-add',icon('plus')+' Tätigkeit','','text-button')}</div><div class="reward-detail-layout">${calendar()}<aside class="reward-detail-aside"><div class="reward-current-activity">${icon(a.icon)}<div><h2>${esc(a.name)}</h2><p>${esc(a.verb)} · Ein Kreis = ein Einsatz</p></div></div><div class="reward-summary-grid">${summaryCard('month')}${summaryCard('year')}</div><p class="reward-leader">${summary.leaders.length?(summary.leaders.length>1?'Gleichstand':summary.leaders[0].name+(closed?' gewinnt':' liegt vorn')):'Noch keine Einträge'}${closed?'':' · Monat läuft'}</p><section class="reward-entry-help"><h3>${rewardPeople.map(p=>personCircle(p)).join('')}</h3><p>Tag auswählen, dann die Person antippen. Mehrfach helfen? Einfach mehrfach antippen.</p>${btn('reward-open-picker',icon('plus')+' Für '+label(selected,{day:'numeric',month:'short'})+' eintragen')}</section>${history()}</aside></div><p class="reward-data-note">${icon('info')} ${rewards.data.example?'Beispieldaten · ':''}Einträge in diesem Browser gespeichert · unabhängig von iCloud</p></div>`);
+  $('#app').innerHTML=pageLayout('rewards','Belohnungen','Monatskalender & Jahresübersicht',`<a class="reward-back" href="./">${icon('left')} Kalender</a>${btn('reward-open-picker',icon('plus')+' Eintragen','','primary')}`,`<div class="reward-detail-page reward-initials-calendar reward-concept-duell"><div class="reward-activity-tabs" role="group" aria-label="Tätigkeit auswählen">${rewards.data.activities.map(item=>`<button data-action="reward-activity" data-id="${esc(item.id)}" aria-pressed="${item.id===activity}">${icon(item.icon)}${esc(item.name)}</button>`).join('')}${btn('reward-activity-add',icon('plus')+' Tätigkeit','','text-button')}</div><div class="reward-detail-layout">${calendar()}<aside class="reward-detail-aside"><div class="reward-current-activity">${icon(a.icon)}<div><h2>${esc(a.name)}</h2><p>${esc(a.verb)} · Ein Kreis = ein Einsatz</p></div></div><div class="reward-summary-grid">${summaryCard('month')}${summaryCard('year')}</div><p class="reward-leader">${summary.leaders.length?(summary.leaders.length>1?'Gleichstand':summary.leaders[0].name+(closed?' gewinnt':' liegt vorn')):'Noch keine Einträge'}${closed?'':' · Monat läuft'}</p><section class="reward-entry-help"><h3>${rewardPeople.map(p=>personCircle(p)).join('')}</h3><p>Tag auswählen, dann die Person antippen. Mehrfach helfen? Einfach mehrfach antippen.</p>${btn('reward-open-picker',icon('plus')+' Für '+label(selected,{day:'numeric',month:'short'})+' eintragen')}</section>${history()}</aside></div><p class="reward-data-note">${icon('info')} ${rewards.available?'Zentral in der App gespeichert \u00b7 f\u00fcr alle Bildschirme':'App-Speicher nicht erreichbar \u00b7 gespeicherte Ansicht'} \u00b7 unabh\u00e4ngig von iCloud</p></div>`);
   const url=new URL(location.href);url.searchParams.delete('konzept');url.searchParams.set('taetigkeit',activity);url.searchParams.set('tag',selected);url.searchParams.delete('eintragen');window.history.replaceState(null,'',url);
 }
 function pickerEntries(){
@@ -37,28 +38,41 @@ function pickerEntries(){
   return `<div class="reward-picker-existing-heading"><h3>Bereits eingetragen</h3><span>${counts.reduce((sum,p)=>sum+p.count,0)} Einsätze</span></div><div class="reward-picker-entries">${counts.map(p=>Array.from({length:p.count},(_,i)=>`<button type="button" class="reward-remove-entry" data-action="reward-remove-person" data-id="${p.id}" aria-label="${p.name}: Einsatz ${i+1} entfernen" title="Einmal ${p.name} entfernen">${personCircle(p)}<span aria-hidden="true">−</span></button>`).join('')).join('')||'<p class="hint">Für diesen Tag ist noch niemand eingetragen.</p>'}</div><p class="reward-picker-hint">Zum Entfernen einen eingetragenen Kreis antippen.</p>`;
 }
 function openPicker(){
+  if(retryRewardChange){retryRewardChange();return;}
   pickerOpen=true;const counts=rewards.dayCounts(activity,selected);
   dialog(label(selected,{weekday:'long',day:'numeric',month:'long'}),`<div class="reward-person-picker"><p class="reward-picker-activity">${icon(current().icon)} ${esc(current().name)} · ${esc(current().verb)}</p><p class="reward-picker-prompt">Wer hat geholfen?</p><div class="reward-person-options">${rewardPeople.map(p=>`<button type="button" class="reward-person-add" data-action="reward-add-person" data-id="${p.id}" data-reward-person="${p.id}">${personCircle(p)}<strong>${p.name}</strong><span>+1 hinzufügen</span><small data-person-count="${p.id}">${counts[p.id]} × an diesem Tag</small></button>`).join('')}</div><p class="reward-picker-tip">Jeder Tipp zählt. Auch mehrmals für dieselbe Person.</p><div id="reward-picker-existing">${pickerEntries()}</div><p class="reward-inline-status" id="reward-save-status" role="status">Änderungen werden sofort gespeichert.</p><div class="form-actions">${btn('close','Fertig','','primary')}</div></div>`);
 }
-function changePerson(person,delta){
+async function changePerson(person,delta,chosenActivity=activity,chosenDate=selected){
+  if(changing)return;
   changing=true;
+  const buttons=[...document.querySelectorAll('[data-action="reward-add-person"], [data-action="reward-remove-person"]')];
+  buttons.forEach(button=>button.disabled=true);
+  const status=$('#reward-save-status');if(status)status.textContent='Wird in der App gespeichert …';
   try{
-    const saved=rewards.changeEntry(activity,selected,person,delta);
+    await rewards.changeEntry(chosenActivity,chosenDate,person,delta);retryRewardChange=null;
+    if(!pickerOpen){render();return;}
     render();
     $('#reward-picker-existing').innerHTML=pickerEntries();
     const counts=rewards.dayCounts(activity,selected);
     for(const p of rewardPeople)$(`[data-person-count="${p.id}"]`).textContent=`${counts[p.id]} × an diesem Tag`;
     const name=rewardPeople.find(p=>p.id===person).name;
-    $('#reward-save-status').textContent=`${name}: ${delta>0?'einmal hinzugefügt':'einen Einsatz entfernt'} · ${saved?'gespeichert':'nur für diese Sitzung gespeichert'}`;
+    $('#reward-save-status').textContent=`${name}: ${delta>0?'einmal hinzugefügt':'einen Einsatz entfernt'} · für alle Bildschirme gespeichert`;
     if(delta<0)$(`[data-action="reward-add-person"][data-id="${person}"]`).focus({preventScroll:true});
-  }catch(error){$('#reward-save-status').textContent=error.message;}
-  finally{changing=false;}
+  }catch(error){
+    const status=$('#reward-save-status');
+    if(!error.status||error.status>=500){
+      retryRewardChange=()=>changePerson(person,delta,chosenActivity,chosenDate);
+      if(status){status.textContent=error.message+' ';const retry=document.createElement('button');retry.type='button';retry.dataset.action='reward-retry';retry.textContent='Speicherung erneut prüfen';status.append(retry);}
+    }else {retryRewardChange=null;if(status)status.textContent=error.message;}
+  }
+  finally{changing=false;document.querySelectorAll('[data-action="reward-add-person"], [data-action="reward-remove-person"]').forEach(button=>button.disabled=!!retryRewardChange);}
 }
 document.addEventListener('click',event=>{
   const target=event.target.closest('[data-action]');if(!target)return;const action=target.dataset.action,id=target.dataset.id;
+  if(action==='reward-retry'){retryRewardChange?.();return;}
   if(action==='reward-day'){if(!validDate(id)||id>today())return;selected=id;month=id.slice(0,7);render();openPicker();return;}
   if(action==='reward-open-picker'){openPicker();return;}
-  if(action==='reward-add-person'||action==='reward-remove-person'){if(pickerOpen)changePerson(id,action==='reward-add-person'?1:-1);return;}
+  if(action==='reward-add-person'||action==='reward-remove-person'){if(pickerOpen&&!retryRewardChange)changePerson(id,action==='reward-add-person'?1:-1);return;}
   if(['reward-prev','reward-next','reward-today','reward-month','reward-activity'].includes(action)){
     if(action==='reward-activity')activity=rewards.activity(id).id;
     if(action==='reward-today'){selected=today();month=selected.slice(0,7);}
@@ -69,13 +83,13 @@ document.addEventListener('click',event=>{
   }
   if(action==='reward-activity-add')dialog('Neue Tätigkeit',`<form data-form="reward-activity">${field('name','Bezeichnung','','text','required maxlength="60" placeholder="z. B. Staubsaugen"')}${field('goal','Gemeinsames Monatsziel',30,'number','required min="1" max="100" step="1"')}<div class="form-actions">${btn('close','Abbrechen')}<button class="primary" type="submit">Hinzufügen</button></div></form>`);
 });
-document.addEventListener('submit',event=>{
+document.addEventListener('submit',async event=>{
   const form=event.target;if(form.dataset.form!=='reward-activity')return;
-  event.preventDefault();const fields=new FormData(form);
-  try{const created=rewards.addActivity(fields.get('name'),Number(fields.get('goal')));activity=created.id;closeDialog();render();toast(created.saved?'Tätigkeit hinzugefügt':'Nur für diese Sitzung hinzugefügt');}catch(error){toast(error.message);}
+  event.preventDefault();if(form.dataset.saving)return;form.dataset.saving='true';const fields=new FormData(form),submit=form.querySelector('[type="submit"]');submit.disabled=true;
+  try{const created=await rewards.addActivity(fields.get('name'),Number(fields.get('goal')),form.dataset.id ||= recordId());activity=created.id;closeDialog();render();toast('Tätigkeit hinzugefügt');}catch(error){toast(error.message);}finally{delete form.dataset.saving;submit.disabled=false;}
 });
 window.addEventListener('family-rewards',()=>{
-  if(changing)return;
+  if(changing||retryRewardChange)return;
   render();
   if(pickerOpen){$('#reward-picker-existing').innerHTML=pickerEntries();const counts=rewards.dayCounts(activity,selected);for(const p of rewardPeople)$(`[data-person-count="${p.id}"]`).textContent=`${counts[p.id]} × an diesem Tag`;}
 });

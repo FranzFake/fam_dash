@@ -70,25 +70,28 @@ export function normalizeWeather(raw, location, now = Date.now()) {
     timeFormat = new Intl.DateTimeFormat('de-DE', { timeZone: raw.timezone, hour: '2-digit', minute: '2-digit' });
   } catch { throw invalid(); }
   if (typeof raw.timezone !== 'string' || !raw.current || !Array.isArray(raw.daily?.time) || !raw.daily.time.length || !Array.isArray(raw.hourly?.time)) throw invalid();
-  const temp = value => number(value, -100, 70), rain = value => number(value, 0, 100);
+  const temp = value => number(value, -100, 70);
   const date = dateFormat.format(now), observedAt = timestamp(raw.current.time);
   if (observedAt === null || temp(raw.current.temperature_2m) === null) throw invalid();
   const daily = raw.daily.time.map((value, i) => {
     const at = timestamp(value); if (at === null) return null;
     const sunset = timestamp(raw.daily.sunset?.[i]);
-    return { date: dateFormat.format(at), high: temp(raw.daily.temperature_2m_max?.[i]), low: temp(raw.daily.temperature_2m_min?.[i]), rain: rain(raw.daily.precipitation_probability_max?.[i]), sunset: sunset === null ? null : timeFormat.format(sunset), ...weatherCondition(raw.daily.weather_code?.[i]) };
+    return { date: dateFormat.format(at), high: temp(raw.daily.temperature_2m_max?.[i]), low: temp(raw.daily.temperature_2m_min?.[i]), rainAmount: number(raw.daily.precipitation_sum?.[i], 0, 10000), sunset: sunset === null ? null : timeFormat.format(sunset), ...weatherCondition(raw.daily.weather_code?.[i]) };
   }).filter(day => day && day.date >= date).slice(0, 10);
   if (!daily.length || daily[0].date !== date) throw invalid();
+  // The provider reports precipitation for the preceding hour. Associate it
+  // with the start of that interval so 00:00 represents today's 00:00–01:00.
+  const precipitation = new Map(raw.hourly.time.map((value, i) => [timestamp(value), number(raw.hourly.precipitation?.[i], 0, 1000)]));
   const hourly = raw.hourly.time.map((value, i) => {
-    const at = timestamp(value); if (at === null || at < now - 3600000 || at > now + 24 * 3600000) return null;
-    return { at, date: dateFormat.format(at), time: timeFormat.format(at), temperature: temp(raw.hourly.temperature_2m?.[i]), rain: rain(raw.hourly.precipitation_probability?.[i]), ...weatherCondition(raw.hourly.weather_code?.[i], raw.hourly.is_day?.[i] !== 0) };
+    const at = timestamp(value); if (at === null || dateFormat.format(at) < date || at > now + 24 * 3600000) return null;
+    return { at, date: dateFormat.format(at), time: timeFormat.format(at), temperature: temp(raw.hourly.temperature_2m?.[i]), rainAmount: precipitation.get(at + 3600000) ?? null, ...weatherCondition(raw.hourly.weather_code?.[i], raw.hourly.is_day?.[i] !== 0) };
   }).filter(Boolean).sort((a, b) => a.at - b.at);
   return {
     location, timezone: raw.timezone, date, observedAt, updatedAt: now,
     temperature: temp(raw.current.temperature_2m), feelsLike: temp(raw.current.apparent_temperature),
     ...weatherCondition(raw.current.weather_code, raw.current.is_day !== 0),
-    high: daily[0].high, low: daily[0].low, rain: daily[0].rain, sunset: daily[0].sunset,
-    daily, hourly, forecast: hourly.filter((_, i) => i % 2 === 0).slice(0, 6),
+    high: daily[0].high, low: daily[0].low, rainAmount: daily[0].rainAmount, sunset: daily[0].sunset,
+    daily, hourly, forecast: hourly.filter(hour => hour.at >= now - 3600000).filter((_, i) => i % 2 === 0).slice(0, 6),
   };
 }
 
@@ -98,9 +101,9 @@ export async function loadWeather(query, { signal, fetchImpl = globalThis.fetch,
   url.search = new URLSearchParams({
     latitude: String(place.latitude), longitude: String(place.longitude),
     current: 'temperature_2m,apparent_temperature,is_day,weather_code',
-    hourly: 'temperature_2m,precipitation_probability,weather_code,is_day',
-    daily: 'temperature_2m_max,temperature_2m_min,precipitation_probability_max,weather_code,sunset',
-    forecast_days: '10', timezone: 'auto', timeformat: 'unixtime', temperature_unit: 'celsius',
+    hourly: 'temperature_2m,precipitation,weather_code,is_day',
+    daily: 'temperature_2m_max,temperature_2m_min,precipitation_sum,weather_code,sunset',
+    forecast_days: '10', timezone: 'auto', timeformat: 'unixtime', temperature_unit: 'celsius', precipitation_unit: 'mm',
   });
   return normalizeWeather(await request(url, { signal, fetchImpl }), place, now);
 }

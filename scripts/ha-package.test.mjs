@@ -48,3 +48,15 @@ test('every discovered Docker build context contains its COPY sources', async ()
     }
   }
 });
+
+test('future add-on packages include the shared settings server and its schema dependency', async () => {
+  const packager = await readFile(path.join(root,'scripts/package-ha.mjs'),'utf8');
+  const dockerfile = await readFile(path.join(root,'home-assistant/familie_dashboard/Dockerfile'),'utf8');
+  for (const file of ['scripts/app-settings-api.mjs','mockups/klar-varianten/assets/data/app-settings-schema.js','scripts/organizer-api.mjs','mockups/klar-varianten/assets/data/organizer-schema.js']) {
+    await assert.doesNotReject(stat(path.join(root,file)));
+    assert.ok(packager.includes(path.posix.basename(file)),file);
+  }
+  assert.match(dockerfile,/COPY mockups\/klar-varianten\/assets\/data\/app-settings-schema\.js/);
+  assert.match(dockerfile,/COPY mockups\/klar-varianten\/assets\/data\/organizer-schema\.js/);
+  assert.match(dockerfile,/COPY scripts/);
+});

@@ -17,7 +17,7 @@ await mkdir(app, { recursive: true });
 await cp(path.join(source, 'index.html'), path.join(target, 'index.html'));
 await cp(path.join(source, 'klar-varianten', 'unterwegs.html'), path.join(app, 'unterwegs.html'));
 await cp(path.join(source, 'klar-varianten', 'fahrt.html'), path.join(app, 'fahrt.html'));
-for (const file of ['index.html', '01-kompakt.html', '02-wetterband.html', '03-fokus.html', 'stundenplaene.html', 'aufgaben.html', 'einkauf.html', 'einstellungen.html', 'belohnungen.html']) await cp(path.join(source, 'klar-varianten', file), path.join(app, file));
+for (const file of ['index.html', '01-kompakt.html', '02-wetterband.html', '03-fokus.html', 'stundenplaene.html', 'aufgaben.html', 'notizen.html', 'einkauf.html', 'einstellungen.html', 'belohnungen.html']) await cp(path.join(source, 'klar-varianten', file), path.join(app, file));
 await cp(path.join(source, 'klar-varianten/assets'), path.join(app, 'assets'), { recursive: true, filter: async file => (await stat(file)).isDirectory() || !/^preview-.*\.png$/.test(path.basename(file)) && /\.(js|css|txt|svg|png)$/.test(file) });
 const hash = createHash('sha256');
 async function fingerprint(directory) {

@@ -32,12 +32,13 @@ await rename(path.join(target, 'config.yaml.template'), path.join(target, 'confi
 for (const file of ['package.json', 'package-lock.json']) await cp(path.join(project, file), path.join(target, file));
 await cp(path.join(project, 'dist'), path.join(target, 'dist'), { recursive: true });
 await mkdir(path.join(target, 'scripts'));
-for (const file of ['start-addon.mjs', 'ha-server.mjs', 'ha-ingress.mjs', 'connection-store.mjs', 'auto-reconnect.mjs', 'webuntis-api.mjs', 'icloud-api.mjs', 'icloud-caldav.mjs', 'icloud-events.mjs', 'google-routes-api.mjs', 'google-tiles-api.mjs', 'google-route-geometry.mjs']) {
+for (const file of ['start-addon.mjs', 'ha-server.mjs', 'ha-ingress.mjs', 'connection-store.mjs', 'app-settings-api.mjs', 'organizer-api.mjs', 'auto-reconnect.mjs', 'webuntis-api.mjs', 'icloud-api.mjs', 'icloud-caldav.mjs', 'icloud-events.mjs', 'google-routes-api.mjs', 'google-tiles-api.mjs', 'google-route-geometry.mjs']) {
   await cp(path.join(project, 'scripts', file), path.join(target, 'scripts', file));
 }
-const shared = 'mockups/klar-varianten/assets/data/google-route-traffic.js';
-await mkdir(path.dirname(path.join(target, shared)), { recursive: true });
-await cp(path.join(project, shared), path.join(target, shared));
+for (const shared of ['mockups/klar-varianten/assets/data/google-route-traffic.js','mockups/klar-varianten/assets/data/app-settings-schema.js','mockups/klar-varianten/assets/data/organizer-schema.js']) {
+  await mkdir(path.dirname(path.join(target, shared)), { recursive: true });
+  await cp(path.join(project, shared), path.join(target, shared));
+}
 
 // Verify the output even if someone later adds a private file to the template directory.
 async function check(directory) {

@@ -6,6 +6,7 @@ import { initShell } from './shell.js';
 import { initAppearance } from './appearance.js';
 import { initAttention } from './attention.js';
 const data = () => store.data;
+let shoppingView = data().preferences.shoppingView;
 let selected = data().preferences.shoppingCategory || data().categories[0].id, showDone = true;
 const items = id => data().shopping.filter(i => i.category === id && (showDone || !i.done)).sort((a, b) => Number(a.done) - Number(b.done) || Number(!!b.priority) - Number(!!a.priority));
 function save() { data().preferences.shoppingCategory = selected; toast(store.save() ? 'Einkaufsliste gespeichert' : 'Nur in dieser Sitzung gespeichert'); render(); }
@@ -15,7 +16,7 @@ function categoryCard(c) { return `<section class="category-card ${esc(c.color)}
 function categoryTabs() { return `<div class="category-tabs" role="group" aria-label="Einkaufsliste auswählen">${data().categories.map(c => `<button class="${esc(c.color)}" data-action="category-select" data-id="${esc(c.id)}" aria-pressed="${selected === c.id}">${icon(c.icon)}${esc(c.name)}<span>${data().shopping.filter(i => i.category === c.id && !i.done).length}</span></button>`).join('')}</div>`; }
 function render() {
   if (!data().categories.some(c => c.id === selected)) selected = data().categories[0].id;
-  const mode = data().preferences.shoppingView, open = data().shopping.filter(i => !i.done).length;
+  const mode = shoppingView, open = data().shopping.filter(i => !i.done).length;
   const content = mode === 'categories' ? `<div class="category-grid">${data().categories.map(categoryCard).join('')}<button class="add-category-card" data-action="category-add">${icon('plus')}<strong>Neue Liste</strong><span>z. B. Apotheke oder Gartencenter</span></button></div>` : `<div class="shopping-${mode}">${categoryTabs()}${categoryCard(data().categories.find(c => c.id === selected))}</div>`;
   $('#app').innerHTML = pageLayout('shopping', 'Einkauf', `${open} Artikel offen · ${data().categories.length} Listen`, `${btn('category-add', icon('plus') + ' Liste')}${btn('item-add', icon('plus') + ' Artikel', selected, 'primary')}`, `<div class="page-tools">${viewPicker('Einkaufsansicht', [['categories', 'Kategorien'], ['lists', 'Listen'], ['market', 'Marktmodus']], mode)}<button class="show-completed" data-action="show-done" aria-pressed="${showDone}">${icon('check')} Erledigte ${showDone ? 'ausblenden' : 'anzeigen'}</button></div><div class="page-content shopping-content">${content}</div>`);
 }
@@ -29,7 +30,7 @@ function editCategory(id = '') {
 }
 document.addEventListener('click', e => {
   const t = e.target.closest('[data-action]'); if (!t) return; const a = t.dataset.action, id = t.dataset.id;
-  if (a === 'page-view') { data().preferences.shoppingView = id; store.save(); render(); }
+  if (a === 'page-view') { shoppingView = id; render(); }
   if (a === 'category-select') { selected = id; data().preferences.shoppingCategory = id; store.save(); render(); }
   if (a === 'show-done') { showDone = !showDone; render(); }
   if (a === 'item-toggle') { const item = data().shopping.find(i => i.id === id); item.done = !item.done; save(); }
@@ -46,3 +47,5 @@ document.addEventListener('submit', e => {
   closeDialog(); save();
 });
 initDialogs(); initShell(); render(); initAppearance(() => data().settings); initAttention(); window.addEventListener('family-data', render);
+
+window.addEventListener('family-settings', () => { shoppingView = data().preferences.shoppingView; render(); });

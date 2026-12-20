@@ -7,6 +7,9 @@ import { createICloudApi } from './icloud-api.mjs';
 import { createGoogleRoutesApi } from './google-routes-api.mjs';
 import { createGoogleTilesApi } from './google-tiles-api.mjs';
 import { loadServerEnvironment } from './server-secrets.mjs';
+import { createAppSettingsApi } from './app-settings-api.mjs';
+import { createOrganizerApi } from './organizer-api.mjs';
+import { openConnectionStore } from './connection-store.mjs';
 
 try { loadServerEnvironment(); }
 catch (error) { console.error(error.message); process.exit(1); }
@@ -19,9 +22,14 @@ const webuntis = createWebUntisApi();
 const icloud = createICloudApi();
 const googleRoutes = createGoogleRoutesApi();
 const googleTiles = createGoogleTilesApi();
+const connectionStore = await openConnectionStore(fileURLToPath(new URL('../.local/app-settings/', import.meta.url)));
+const appSettings = createAppSettingsApi({connectionStore});
+const organizer = createOrganizerApi({connectionStore});
 const server = http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url, 'http://localhost');
+    if (await appSettings(req, res, url)) return;
+    if (await organizer(req, res, url)) return;
     if (await webuntis(req, res, url)) return;
     if (await icloud(req, res, url)) return;
     if (await googleTiles(req, res, url)) return;

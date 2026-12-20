@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 const values=new Map();
 globalThis.localStorage={getItem:key=>values.get(key)??null,setItem:(key,value)=>values.set(key,value)};
 globalThis.window=new EventTarget();
-const {createRewardStore,familyPeople}=await import('../mockups/klar-varianten/assets/data/rewards.js');
+const {createRewardStore,familyPeople}=await import('../mockups/klar-varianten/assets/data/rewards-model.js');
 const {today,shift}=await import('../mockups/klar-varianten/assets/dates.js');
 const base=()=>({version:1,example:false,activities:[{id:'dishes',name:'Geschirrspüler'},{id:'laundry',name:'Wäsche'}],entries:[]});
 let sequence=0;

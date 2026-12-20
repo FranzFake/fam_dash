@@ -1,0 +1,61 @@
+// Shared by the browser and the durable app API. No provider credentials belong here.
+const invalid = () => Error('Ungültige App-Inhalte.');
+const object = v => v && typeof v === 'object' && !Array.isArray(v);
+export const recordKey = v => typeof v === 'string' && /^[a-zA-Z0-9_-]{1,100}$/.test(v) && !['__proto__','constructor','prototype'].includes(v);
+const text = (v, max, required = false) => {
+  if (typeof v !== 'string' || v.length > max || (required && !v.trim()) || v.includes('\0')) throw invalid();
+  return v;
+};
+const boolean = v => { if (typeof v !== 'boolean') throw invalid(); return v; };
+const choice = (v, list) => { if (!list.includes(v)) throw invalid(); return v; };
+const dateTime = v => { if (v === '' || v === undefined) return ''; if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}T/.test(v) || !Number.isFinite(Date.parse(v))) throw invalid(); return new Date(v).toISOString(); };
+export const validDay = v => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && Number.isFinite(Date.parse(v)) && new Date(v + 'T12:00:00Z').toISOString().slice(0,10) === v;
+export const appToday = () => new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Berlin'}).format(new Date());
+export function validateRecord(kind, v) {
+  if (!object(v) || !recordKey(v.id)) throw invalid();
+  const common = {id:v.id};
+  if (kind === 'notes') return {...common,title:text(v.title,100,true),text:text(v.text,2000,true),color:choice(v.color,['yellow','blue','coral','green']),important:boolean(v.important),attention:choice(v.attention || 'none',['none','signal','glow','blink','focus']),updatedAt:dateTime(v.updatedAt),acknowledgedAt:dateTime(v.acknowledgedAt),snoozedUntil:dateTime(v.snoozedUntil)};
+  if (kind === 'tasks') {
+    const assignees = v.assignees || [v.person || 'family'];
+    if (!Array.isArray(assignees) || !assignees.length || assignees.length > 20) throw invalid();
+    return {...common,title:text(v.title,120,true),description:text(v.description || '',1500),assignees:[...new Set(assignees.map(p => text(p,120,true)))],dueAt:dateTime(v.dueAt),attention:choice(v.attention || 'glow',['none','glow','focus']),done:boolean(v.done),alertSeenAt:dateTime(v.alertSeenAt)};
+  }
+  if (kind === 'activities') {
+    if (!Number.isInteger(v.goal) || v.goal < 1 || v.goal > 100) throw invalid();
+    return {...common,name:text(v.name,60,true),verb:text(v.verb,60,true),icon:choice(v.icon,['dishes','laundry','trash','check']),goal:v.goal};
+  }
+  throw invalid();
+}
+export function validateEntry(v) {
+  if (!object(v) || !recordKey(v.activity) || !recordKey(v.person) || !validDay(v.date) || !Number.isInteger(v.count) || v.count < 0 || v.count > 99) throw invalid();
+  return {activity:v.activity,date:v.date,person:v.person,count:v.count};
+}
+export const entryKey = v => `${v.activity}:${v.date}:${v.person}`;
+export const defaultActivities = () => [
+  {id:'dishes',name:'Geschirrspüler',verb:'ausgeräumt',icon:'dishes',goal:30},
+  {id:'laundry',name:'Wäsche',verb:'gewaschen',icon:'laundry',goal:12},
+  {id:'trash',name:'Müll',verb:'rausgebracht',icon:'trash',goal:16}
+];
+export function validateOrganizer(v, versions = false) {
+  if (!object(v)) throw invalid();
+  const result = {};
+  for (const [kind,max] of [['notes',1000],['tasks',2000],['activities',100],['entries',50000]]) {
+    if (!Array.isArray(v[kind]) || v[kind].length > max) throw invalid();
+    const keys = new Set();
+    result[kind] = v[kind].map(record => {
+      const value = kind === 'entries' ? validateEntry(record) : validateRecord(kind,record), key = kind === 'entries' ? entryKey(value) : value.id;
+      if (keys.has(key)) throw invalid(); keys.add(key);
+      if (versions && kind !== 'entries') {
+        if (!Number.isSafeInteger(record._version) || record._version < 1) throw invalid();
+        value._version = record._version;
+      }
+      return value;
+    });
+  }
+  if (!result.activities.length || result.entries.some(e => !result.activities.some(a => a.id === e.activity))) throw invalid();
+  return result;
+}
+export function organizerSnapshot(v) {
+  if (v?.apiVersion !== 1 || !Number.isSafeInteger(v.revision) || v.revision < 0) throw invalid();
+  return {apiVersion:1,revision:v.revision,data:validateOrganizer(v.data,true)};
+}

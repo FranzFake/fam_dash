@@ -2,7 +2,7 @@ import { randomBytes, createCipheriv, createDecipheriv } from 'node:crypto';
 import { mkdir, readFile, open, rename, unlink, chmod } from 'node:fs/promises';
 import path from 'node:path';
 
-// Only the add-on passes a directory under /data. Development remains memory-only.
+// The add-on uses /data; development stores app preferences in ignored .local/.
 export async function openConnectionStore(directory) {
   try {
     await mkdir(directory, { recursive: true, mode: 0o700 });
@@ -18,7 +18,7 @@ export async function openConnectionStore(directory) {
     if (key.length !== 32) throw Error('Invalid key');
     let records = {};
     if (encrypted) {
-      if (encrypted.length > 100000) throw Error('Invalid data');
+      if (encrypted.length > 40000000) throw Error('Invalid data');
       const value = JSON.parse(encrypted.toString('utf8'));
       if (value.version !== 1) throw Error('Invalid version');
       const decipher = createDecipheriv('aes-256-gcm', key, Buffer.from(value.iv, 'base64'));
@@ -34,7 +34,9 @@ export async function openConnectionStore(directory) {
         const next = structuredClone(records); change(next);
         const iv = randomBytes(12), cipher = createCipheriv('aes-256-gcm', key, iv);
         cipher.setAAD(Buffer.from('family-dashboard-connections:v1'));
-        const data = Buffer.concat([cipher.update(JSON.stringify(next), 'utf8'), cipher.final()]);
+        const serialized = JSON.stringify(next);
+        if (Buffer.byteLength(serialized) > 28000000) throw Error('App storage limit');
+        const data = Buffer.concat([cipher.update(serialized, 'utf8'), cipher.final()]);
         const temporary = path.join(directory, 'connections-' + randomBytes(8).toString('hex') + '.tmp');
         try {
           const file = await open(temporary, 'wx', 0o600);
@@ -46,7 +48,7 @@ export async function openConnectionStore(directory) {
       queue = task.catch(() => {});
       return task;
     };
-    const check = name => { if (!['icloud', 'webuntis:oskar', 'webuntis:karl'].includes(name)) throw Error('Unbekannte Datenverbindung.'); };
+    const check = name => { if (!['icloud', 'webuntis:oskar', 'webuntis:karl', 'app-settings', 'organizer'].includes(name)) throw Error('Unbekannte Datenverbindung.'); };
     return {
       get(name) { check(name); return structuredClone(records[name] || null); },
       set(name, value) { check(name); const copy = structuredClone(value); return commit(next => { next[name] = copy; }); },
