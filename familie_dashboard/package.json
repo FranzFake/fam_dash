@@ -1,6 +1,6 @@
 {
   "name": "familien-dashboard",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
   "description": "Familien-Dashboard mit Kalendern, Wetterdiagramm, Stundenplänen, Notizen, Aufgaben und Einkaufslisten.",
@@ -11,7 +11,7 @@
     "build:mockup": "node scripts/build-mockup.mjs",
     "package:ha": "node scripts/package-ha.mjs",
     "check:secrets": "node scripts/check-repository-secrets.mjs",
-    "test": "node --test scripts/waste.test.mjs scripts/organizer.test.mjs scripts/note-editor.test.mjs scripts/app-settings.test.mjs scripts/icloud-api.test.mjs scripts/webuntis-api.test.mjs scripts/webuntis-monitor.test.mjs scripts/school-events.test.mjs scripts/transit-api.test.mjs scripts/event-route.test.mjs scripts/google-routes-api.test.mjs scripts/google-tiles-api.test.mjs scripts/server-secrets.test.mjs scripts/rewards.test.mjs scripts/calendar-colors.test.mjs scripts/household-colors.test.mjs scripts/subject-colors.test.mjs scripts/ha-server.test.mjs scripts/persistent-connections.test.mjs scripts/ha-package.test.mjs scripts/weather.test.mjs scripts/rain-radar.test.mjs scripts/appearance.test.mjs"
+    "test": "node --test scripts/waste.test.mjs scripts/organizer.test.mjs scripts/note-editor.test.mjs scripts/app-settings.test.mjs scripts/icloud-api.test.mjs scripts/webuntis-api.test.mjs scripts/webuntis-monitor.test.mjs scripts/school-events.test.mjs scripts/transit-api.test.mjs scripts/event-route.test.mjs scripts/google-routes-api.test.mjs scripts/google-tiles-api.test.mjs scripts/server-secrets.test.mjs scripts/rewards.test.mjs scripts/calendar-colors.test.mjs scripts/household-colors.test.mjs scripts/subject-colors.test.mjs scripts/ha-server.test.mjs scripts/persistent-connections.test.mjs scripts/ha-package.test.mjs scripts/weather.test.mjs scripts/rain-radar.test.mjs scripts/appearance.test.mjs scripts/display-control.test.mjs"
   },
   "dependencies": {
     "fast-xml-parser": "^5.12.1",

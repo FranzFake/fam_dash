@@ -1,5 +1,13 @@
 # Änderungen
 
+## 1.1.0
+
+- Displaysperre über „Deaktivieren“ mit eigener PIN und zentral gespeichertem Sperrstatus; Freigabe über ein Ziffernfeld auf schwarzem Hintergrund ohne Bildschirmtastatur.
+- Bildschirm-Entität und Display-PIN in den geschützten Einstellungen; Ausschalten über Home Assistant und automatische Wiederherstellung der Statusentität nach Neustarts.
+- Neue Statusentität `binary_sensor.familien_dashboard_gesperrt` für Bewegungsautomationen; das Add-on benötigt dafür Zugriff auf die Home-Assistant-API.
+- Dunkler Hintergrund bereits vor dem Laden der Oberfläche und beim Seitenwechsel; verbesserte Wiederaufnahme aus dem Ruhemodus.
+- Blinkender Hinweisrahmen mit unverändertem Kartenhintergrund zur Vermeidung heller Bildartefakte.
+
 ## 1.0.0
 
 - Müllabfuhr mit täglichem Anbieterabruf, farbigen Tonnen im Kalenderkopf und automatisch gepflegten iCloud-Erinnerungen; Vorlauf, Uhrzeit, Dauer und Titel sind einstellbar.

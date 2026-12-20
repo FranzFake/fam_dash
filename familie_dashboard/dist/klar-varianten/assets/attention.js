@@ -17,6 +17,7 @@ export function attentionFields(n) {
   return `<fieldset class="attention-fieldset"><legend>Aufmerksamkeit</legend><div class="attention-picker">${attentionModes.map(([id, title, description, ic]) => `<label title="${description}"><input type="radio" name="attention" value="${id}" ${(n.attention || 'none') === id ? 'checked' : ''}>${icon(ic)}<span>${title}</span></label>`).join('')}</div><div class="attention-sample attention-${esc(n.attention || 'none')}"><strong>So erscheint der Hinweis</strong><small>Bei wichtigen Hinweisen aktiv. Animationen lassen sich über die Systemeinstellung reduzieren.</small></div></fieldset>`;
 }
 export function focusCard({ title, text, label = 'Wichtiger Hinweis', acknowledge, snooze, preview = false, source }) {
+  if (document.documentElement.hasAttribute('data-display-lock')) return;
   let d = $('#notice-focus');
   if (!d) { d = document.createElement('dialog'); d.id = 'notice-focus'; d.className = 'notice-focus'; document.body.append(d); }
   d.setAttribute('aria-label', label);

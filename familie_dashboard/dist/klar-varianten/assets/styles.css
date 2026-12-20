@@ -1,3 +1,4 @@
+@import url('./display-lock.css');
 /* Klar: shared geometry and semantic colors across the three design studies. */
 :root {
   font-family: "Segoe UI", Arial, sans-serif; color-scheme: light;
@@ -20,7 +21,7 @@
   --pink-bg:var(--night-pink-bg,#432d3a); --pink-ink:var(--night-pink-ink,#e1b5cd);
 }
 :root.dimming { --duration:8s; }
-:root[data-appearance-boot] *, :root[data-appearance-boot] *::before, :root[data-appearance-boot] *::after { transition:none !important; }
+:root[data-appearance-boot], :root[data-appearance-boot]::before, :root[data-appearance-boot]::after, :root[data-appearance-boot] *, :root[data-appearance-boot] *::before, :root[data-appearance-boot] *::after { transition:none !important; }
 * { box-sizing:border-box; }
 body { margin:0; background:var(--canvas); color:var(--ink); }
 body::after { content:""; position:fixed; inset:0; z-index:500; background:#000; opacity:var(--dim-opacity); pointer-events:none; transition:opacity var(--duration) ease; }

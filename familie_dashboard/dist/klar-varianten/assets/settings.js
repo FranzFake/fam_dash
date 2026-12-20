@@ -26,6 +26,7 @@ import { settingsAccess } from './data/settings-access.js';
 import { attachRewardEntrySettings } from './reward-entry-settings.js';
 import { attachWebUntisNoticeSettings, readWebUntisNotice } from './webuntis-notice-settings.js';
 import { attachWasteSettings } from './waste-settings.js';
+import { attachDisplaySettings } from './display-settings.js';
 
 let unlocked = false, lockTimer;
 function scheduleLock() {
@@ -59,6 +60,7 @@ function render() {
     attachRewardEntrySettings(form);
     attachWebUntisNoticeSettings(form);
     attachWasteSettings(form);
+    attachDisplaySettings(form);
     submit.disabled = true;
     loadTimetableSettings(form).then(() => {
       if (form.isConnected && unlocked) {

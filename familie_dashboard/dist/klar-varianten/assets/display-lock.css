@@ -1,0 +1,23 @@
+/* Also applied before CSS loads by the inline appearance bootstrap. */
+html[data-display-lock],html[data-display-lock] body { background:#000!important; color-scheme:dark!important; }
+html[data-display-lock] body>:not(#display-lock) { visibility:hidden!important; }
+#display-lock { position:fixed; inset:0; width:100vw; height:100dvh; max-width:none; max-height:none; margin:0; padding:0; border:0; border-radius:0; background:#000; color:#e4e4e4; box-shadow:none; overflow:auto; overscroll-behavior:contain; color-scheme:dark; }
+#display-lock::backdrop { background:#000; backdrop-filter:none; }
+#display-lock[open] { display:grid; place-items:center; }
+#display-lock [hidden] { display:none!important; }
+.display-pin { width:min(340px,calc(100vw - 48px)); padding:30px 0; text-align:center; }
+.display-lock-symbol { display:block; margin:0 auto 18px; color:#777; }
+.display-lock-symbol .icon { width:28px; height:28px; }
+.display-pin h1 { font-size:21px; font-weight:500; letter-spacing:0; margin:0 0 22px; }
+.display-pin-dots { display:block; font-family:Arial,sans-serif; font-size:27px; letter-spacing:15px; padding-left:15px; color:#c2c2c2; min-height:36px; }
+.display-pin-error { min-height:42px; margin:8px 0 15px; font-size:13px; line-height:1.5; color:#b8b8b8; }
+.display-keypad { display:grid; grid-template-columns:repeat(3,1fr); gap:15px; justify-items:center; }
+#display-lock button { background:#171717; color:#ededed; border:1px solid #292929; transition:none; box-shadow:none; }
+.display-keypad button { width:76px; height:76px; min-height:76px; padding:0; border-radius:50%; font-size:27px; font-weight:400; }
+#display-lock button:active { background:#393939; }
+#display-lock button:focus-visible { outline:2px solid #888; outline-offset:4px; }
+#display-lock button:disabled { opacity:.4; }
+#display-lock .display-pin-submit { margin-top:22px; width:100%; min-height:52px; border-radius:12px; font-size:15px; }
+.display-check-message { position:absolute; bottom:24px; left:24px; right:24px; display:flex; align-items:center; justify-content:center; gap:14px; color:#a0a0a0; font-size:13px; }
+.display-check-message:empty { display:none; }
+@media(max-height:650px) { .display-pin { padding:15px 0; }.display-lock-symbol { display:none; }.display-keypad { gap:8px; }.display-keypad button { width:58px; height:58px; min-height:58px; }.display-pin h1 { margin-bottom:12px; }.display-pin-error { min-height:24px; margin-bottom:8px; } }

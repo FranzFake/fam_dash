@@ -121,5 +121,6 @@ export function createOrganizerApi({connectionStore = null, settingsPin = proces
     return true;
   };
   handle.authorizeSettings = authorizeSettings;
+  handle.revokeSettings = () => sessions.clear();
   return handle;
 }

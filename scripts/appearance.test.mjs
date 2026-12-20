@@ -10,20 +10,20 @@ const UI_KEY = 'family-dashboard:klar-appearance:v1';
 const assets = new URL('../mockups/klar-varianten/assets/', import.meta.url);
 const boot = (await readFile(new URL('appearance-boot.js', assets), 'utf8')).trim();
 
-function appearanceHarness({ theme = 'night', palette = nightPalette(85), blocked = false } = {}) {
+function appearanceHarness({ theme = 'night', palette = nightPalette(85), blocked = false, embedded = false } = {}) {
   const values = new Map([[UI_KEY, JSON.stringify({ theme })], [NIGHT_PALETTE_KEY, JSON.stringify(palette)]]);
   const properties = new Map(), classes = new Set(), frames = new Map(), documentEvents = new Map(), windowEvents = new Map();
   let frameId = 0, settings = { nightDarkness: 85, idle: 0, dim: 35 }, writes = 0;
   const root = { dataset: {}, style: { setProperty: (name, value) => properties.set(name, value), removeProperty: name => properties.delete(name) }, classList: { toggle(name, on) { if (on) classes.add(name); else classes.delete(name); } } };
-  const meta = {}, head = { append(value) { Object.assign(meta, value); } };
+  const meta = {}, scheme = {content:'dark'}, frame = embedded ? {style:{}} : null, head = { append(value) { Object.assign(meta, value); } };
   const listen = listeners => (name, fn) => { if (!listeners.has(name)) listeners.set(name, []); listeners.get(name).push(fn); };
   const document = { hidden: false, documentElement: root, head, createElement: () => ({}),
-    querySelector: selector => selector === 'meta[name="theme-color"]' ? meta : null,
+    querySelector: selector => selector === 'meta[name="theme-color"]' ? meta : selector === 'meta[name="color-scheme"]' ? scheme : null,
     querySelectorAll: () => [], getElementById: () => ({}), addEventListener: listen(documentEvents) };
   const localStorage = { getItem(key) { if (blocked) throw Error('Storage unavailable'); return values.get(key) ?? null; },
     setItem(key, value) { if (blocked) throw Error('Storage unavailable'); writes++; values.set(key, value); } };
   const context = vm.createContext({
-    document, localStorage, window: { addEventListener: listen(windowEvents) },
+    document, localStorage, window: { frameElement:frame, addEventListener: listen(windowEvents) },
     UI_KEY, NIGHT_PALETTE_KEY, nightPalette, nightDarkness, nightAppearance, JSON, Object, Number, String, URL,
     applyCalendarColors() {}, applyHouseholdColors() {}, applySubjectColors() {}, icon: () => '',
     MutationObserver: class { observe() {} }, setTimeout: () => 1, clearTimeout() {},
@@ -32,7 +32,7 @@ function appearanceHarness({ theme = 'night', palette = nightPalette(85), blocke
     location: { href: 'https://dashboard.invalid/local/familie/klar-varianten/' }, history: { replaceState() {} }, performance: { now: () => 1000 },
     getSettings: () => settings
   });
-  return { context, root, properties, meta, values, classes,
+  return { context, root, properties, meta, scheme, frame, values, classes, document,
     get writes() { return writes; }, setSettings(value) { settings = value; },
     boot: () => vm.runInContext(boot, context),
     async init() {
@@ -54,6 +54,10 @@ test('every app and redirect page restores appearance inline before styles, cont
     assert.ok(match, file.pathname); assert.equal(match[1].trim(), boot, 'Entry page must use the canonical appearance bootstrap');
     assert.ok(html.indexOf('<head>') < match.index && match.index < html.indexOf('</head>'));
     assert.ok(html.indexOf('<meta charset="utf-8">') < match.index, 'Charset must remain in the first 1024 bytes');
+    assert.ok(html.indexOf('<meta charset="utf-8">') < 1024);
+    assert.match(html.slice(0,match.index),/<html[^>]+style="[^"]*background-color:#10151e;[^\"]*color-scheme:dark"/,'The parser must declare a dark native canvas before executing scripts');
+    assert.ok(html.indexOf('<meta name="color-scheme" content="dark">') < match.index);
+    assert.equal((html.match(/<meta name="color-scheme"/g)||[]).length,1,'A later light scheme must not override the initial canvas');
     assert.ok(match.index < html.search(/<body\b/));
     if (html.includes('rel="stylesheet"')) assert.ok(match.index < html.indexOf('rel="stylesheet"'));
     assert.doesNotMatch(match[0], /\bsrc=|\basync\b|\bdefer\b|type="module"|\bfetch\(/);
@@ -65,11 +69,41 @@ test('night colors are restored before app code runs, including custom darkness 
   assert.equal(h.root.dataset.appearance, 'night'); assert.equal(h.root.dataset.selectedTheme, 'night');
   assert.equal(h.properties.get('--night-canvas'), nightPalette(85).canvas);
   assert.equal(h.properties.get('--night-panel'), nightPalette(85).panel);
-  assert.equal(h.root.style.backgroundColor, `var(--canvas, ${nightPalette(85).canvas})`);
+  assert.equal(h.root.style.backgroundColor, nightPalette(85).canvas);
   assert.equal(h.root.style.colorScheme, 'dark'); assert.equal(h.meta.content, nightPalette(85).canvas);
   assert.equal(h.writes, 0, 'Early rendering must never modify saved settings or the selected theme');
   const day = appearanceHarness({ theme: 'day' }); day.boot();
   assert.equal(day.root.dataset.appearance, 'day'); assert.equal(day.meta.content, '#f2f4f8');
+});
+
+test('native viewport and persistent Ingress frame use the selected canvas before and after initialization', async () => {
+  const h=appearanceHarness({embedded:true});h.boot();
+  assert.equal(h.frame.style.backgroundColor,nightPalette(85).canvas);
+  assert.equal(h.frame.style.colorScheme,'dark');assert.equal(h.scheme.content,'dark');
+  await h.init();
+  assert.equal(h.root.style.backgroundColor,nightPalette(85).canvas,'Initialization must not remove the native canvas color');
+  h.setSettings({nightDarkness:85,nightSurface:'gray',nightGray:0,idle:0,dim:35});h.emitWindow('family-settings');
+  const gray=nightPalette(85,{nightSurface:'gray',nightGray:0});
+  assert.equal(h.frame.style.backgroundColor,gray.canvas);assert.equal(h.root.style.backgroundColor,gray.canvas);
+  h.values.set(UI_KEY,JSON.stringify({theme:'day'}));h.emitWindow('focus');
+  assert.equal(h.frame.style.backgroundColor,'#f2f4f8');assert.equal(h.root.style.backgroundColor,'#f2f4f8');
+  assert.equal(h.scheme.content,'light');assert.equal(h.frame.style.colorScheme,'light');
+});
+
+test('suspending freezes transitions before history and sleep snapshots; resume restores colors even without visibility events', async () => {
+  const h=appearanceHarness({embedded:true});h.boot();await h.init();h.paint();h.paint();
+  assert.equal('appearanceBoot' in h.root.dataset,false);
+  for(const event of ['pagehide','blur']){
+    h.emitWindow(event);assert.equal('appearanceBoot' in h.root.dataset,true);
+    h.paint();h.paint();assert.equal('appearanceBoot' in h.root.dataset,true,'Suspension must not unfreeze itself');
+    h.root.dataset.appearance='day';h.emitWindow('focus');assert.equal(h.root.dataset.appearance,'night');
+    assert.equal(h.frame.style.colorScheme,'dark');h.paint();h.paint();
+  }
+  h.document.hidden=true;h.emitDocument('visibilitychange');assert.equal('appearanceBoot' in h.root.dataset,true);
+  h.document.hidden=false;h.emitDocument('visibilitychange');h.paint();h.paint();
+  h.emitDocument('freeze');assert.equal('appearanceBoot' in h.root.dataset,true);
+  h.root.dataset.appearance='day';h.emitDocument('resume');assert.equal(h.root.dataset.appearance,'night');
+  assert.equal(h.root.style.backgroundColor,nightPalette(85).canvas);
 });
 
 test('upgrades without a paint cache and invalid or unavailable storage never break startup or inject styles', () => {

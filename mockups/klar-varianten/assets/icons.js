@@ -1,4 +1,5 @@
 const paths = {
+  power: '<path d="M12 2v10M6 5a9 9 0 1 0 12 0"/>',
   map: '<path d="m9 4-7 3v15l7-3 6 3 7-3V4l-7 3-6-3Zm0 0v15m6-12v15"/>',
   car: '<path d="m5 7 2-4h10l2 4M3 12l2-5h14l2 5v7H3v-7Zm0 3h18M6 19v3m12-3v3M7 11h.01M17 11h.01"/>',
   transit: '<rect x="5" y="2" width="14" height="16" rx="4"/><path d="M5 10h14M9 18l-3 4m9-4 3 4M8 21h8M9 14h.01M15 14h.01M9 5h6"/>',

@@ -8,6 +8,7 @@ import { createGoogleTilesApi } from './google-tiles-api.mjs';
 import { createAppSettingsApi } from './app-settings-api.mjs';
 import { createOrganizerApi } from './organizer-api.mjs';
 import { createWasteApi } from './waste-api.mjs';
+import { createDisplayControlApi } from './display-control-api.mjs';
 import { authorizeIngress, localApiHeaders } from './ha-ingress.mjs';
 import { randomUUID } from 'node:crypto';
 
@@ -23,12 +24,13 @@ export function addonOptions(value) {
   return options;
 }
 
-export async function createHaServer({ root, options = {}, supervisorIp, fetchImpl = globalThis.fetch, connectionStore = null } = {}) {
+export async function createHaServer({ root, options = {}, supervisorIp, fetchImpl = globalThis.fetch, connectionStore = null, supervisorToken = process.env.SUPERVISOR_TOKEN || '' } = {}) {
   const directory = await realpath(root), keys = addonOptions(options);
   const instance = randomUUID();
   const organizer=createOrganizerApi({connectionStore});
   const icloud=createICloudApi({fetchImpl,connectionStore});
-  const handlers = [createAppSettingsApi({ connectionStore }), organizer, createWasteApi({connectionStore,fetchImpl,authorizeSettings:organizer.authorizeSettings,calendar:icloud}), createWebUntisApi({ fetchImpl, connectionStore }), icloud,
+  const display=createDisplayControlApi({connectionStore,fetchImpl,supervisorToken,authorizeSettings:organizer.authorizeSettings,revokeSettings:organizer.revokeSettings});
+  const handlers = [display, createAppSettingsApi({ connectionStore }), organizer, createWasteApi({connectionStore,fetchImpl,authorizeSettings:organizer.authorizeSettings,calendar:icloud}), createWebUntisApi({ fetchImpl, connectionStore }), icloud,
     createGoogleTilesApi({ fetchImpl, apiKey: keys.google_tiles_key || keys.google_routes_key }),
     createGoogleRoutesApi({ fetchImpl, apiKey: keys.google_routes_key })];
   const server = http.createServer(async (req, res) => {
@@ -41,6 +43,7 @@ export async function createHaServer({ root, options = {}, supervisorIp, fetchIm
     req.headers = localApiHeaders(req.headers);
     try {
       const url = new URL(req.url, 'http://127.0.0.1:8099');
+      if (display.guard(req,res,url)) return;
       if (req.method === 'GET' && url.pathname === base + 'api/runtime') {
         const build = await readFile(path.join(directory, 'build-info.json'), 'utf8').then(raw => JSON.parse(raw).build).catch(() => 'unknown');
         res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });

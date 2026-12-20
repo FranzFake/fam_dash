@@ -10,6 +10,7 @@ import { loadServerEnvironment } from './server-secrets.mjs';
 import { createAppSettingsApi } from './app-settings-api.mjs';
 import { createOrganizerApi } from './organizer-api.mjs';
 import { createWasteApi } from './waste-api.mjs';
+import { createDisplayControlApi } from './display-control-api.mjs';
 import { openConnectionStore } from './connection-store.mjs';
 
 try { loadServerEnvironment(); }
@@ -26,10 +27,13 @@ const googleRoutes = createGoogleRoutesApi();
 const googleTiles = createGoogleTilesApi();
 const appSettings = createAppSettingsApi({connectionStore});
 const organizer = createOrganizerApi({connectionStore});
+const display = createDisplayControlApi({connectionStore,authorizeSettings:organizer.authorizeSettings,revokeSettings:organizer.revokeSettings});
 const waste = createWasteApi({connectionStore,authorizeSettings:organizer.authorizeSettings,calendar:icloud});
 const server = http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url, 'http://localhost');
+    if (display.guard(req,res,url)) return;
+    if (await display(req,res,url)) return;
     if (await appSettings(req, res, url)) return;
     if (await organizer(req, res, url)) return;
     if (await waste(req, res, url)) return;
@@ -54,6 +58,6 @@ const server = http.createServer(async (req, res) => {
   } catch { res.writeHead(404); res.end('Nicht gefunden'); }
 });
 let monitorTimer;
-server.once('listening',()=>{void icloud.reconnect();void webuntis.reconnect();void waste.reconnect();monitorTimer=setInterval(()=>{void icloud.reconnect();void webuntis.reconnect();void waste.reconnect();},15000);monitorTimer.unref();});
+server.once('listening',()=>{void display.reconnect();void icloud.reconnect();void webuntis.reconnect();void waste.reconnect();monitorTimer=setInterval(()=>{void display.reconnect();void icloud.reconnect();void webuntis.reconnect();void waste.reconnect();},15000);monitorTimer.unref();});
 server.once('close',()=>clearInterval(monitorTimer));
 server.listen(port, '127.0.0.1', () => console.log(`Familien-Dashboard: http://127.0.0.1:${port}${base}`));

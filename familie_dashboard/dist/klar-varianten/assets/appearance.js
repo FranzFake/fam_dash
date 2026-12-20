@@ -21,9 +21,20 @@ function apply() {
     const serialized = JSON.stringify(palette);
     if (serialized !== cachedPalette) { cachedPalette = serialized; try { localStorage.setItem(NIGHT_PALETTE_KEY, serialized); } catch {} }
   }
-  root.style.removeProperty('background-color'); root.style.removeProperty('color'); root.style.removeProperty('color-scheme');
+  const background = appearance === 'night' ? palette.canvas : '#f2f4f8';
+  const foreground = appearance === 'night' ? palette.ink : '#202c3d';
+  // Keep the native viewport color explicit, also while WebView discards and
+  // recreates compositor surfaces after the display has been asleep.
+  root.style.backgroundColor = background; root.style.color = foreground;
+  root.style.colorScheme = appearance === 'night' ? 'dark' : 'light';
+  try {
+    const frame = window.frameElement;
+    if (frame) { frame.style.backgroundColor = background; frame.style.colorScheme = root.style.colorScheme; }
+  } catch { /* Standalone/cross-origin embedding needs no parent DOM access. */ }
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.content = appearance === 'night' ? palette.canvas : '#f2f4f8';
+  if (meta) meta.content = background;
+  const scheme = document.querySelector('meta[name="color-scheme"]');
+  if (scheme) scheme.content = root.style.colorScheme;
   applyCalendarColors(root, settings, appearance, palette.panel);
   applyHouseholdColors(root, settings, appearance, palette.panel);
   applySubjectColors(root, {subjectColors:previewSubjectColors ?? settings?.subjectColors}, appearance, palette.panel);
@@ -46,8 +57,13 @@ function setDimmed(value) {
 }
 function dim() { if (!dimmed) setDimmed(true); }
 function wake() { if (dimmed) setDimmed(false); }
-function restorePaint() {
+function suspendPaint() {
+  // Freeze colors before the browser captures a history/resume snapshot.
   document.documentElement.dataset.appearanceBoot = '';
+  cancelAnimationFrame(restoreFrame);
+}
+function restorePaint() {
+  suspendPaint();
   apply();
   // Finish a painted frame before enabling intentional color transitions.
   cancelAnimationFrame(restoreFrame);
@@ -59,8 +75,13 @@ export function initAppearance(getSettings) {
     try { const selected = JSON.parse(localStorage.getItem(UI_KEY))?.theme; if (['day', 'night'].includes(selected)) theme = selected; } catch {}
     settings = getSettings(); restorePaint();
   };
-  window.addEventListener('pageshow', event => { if (event.persisted) restore(); });
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) restore(); });
+  window.addEventListener('pagehide', suspendPaint);
+  window.addEventListener('pageshow', restore);
+  window.addEventListener('blur', suspendPaint);
+  window.addEventListener('focus', restore);
+  document.addEventListener('freeze', suspendPaint);
+  document.addEventListener('resume', restore);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) suspendPaint(); else restore(); });
   new MutationObserver(() => {
     if (!document.querySelector('[name="nightSurface"]')) previewSettings = null;
     if (!document.querySelector('[data-subject-colors]')) previewSubjectColors = null;

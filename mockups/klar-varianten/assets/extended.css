@@ -177,10 +177,12 @@ dialog:has([data-weather-radar]) { width:min(960px,calc(100vw - 32px)); }
 .note-action .icon { width:16px; height:16px; }
 .attention-signal { border-left:5px solid #db4953!important; }
 .attention-glow,.deadline-glow { border:1px solid #dd5861!important; animation:notice-glow 3s ease-in-out infinite; }
-.attention-blink { animation:notice-blink 2.6s ease-in-out infinite; }
+/* Keep the opaque card surface still; only this separate border layer blinks. */
+.attention-blink { position:relative; isolation:isolate; background-clip:border-box; }
+.attention-blink::after { content:""; position:absolute; inset:-1px; border:3px solid #db4953; border-radius:inherit; pointer-events:none; z-index:1; will-change:opacity; animation:notice-blink 2.6s ease-in-out infinite; }
 .attention-focus { border:1px solid #dd5861!important; box-shadow:inset 0 3px #dd5861; }
 @keyframes notice-glow { 0%,100% { box-shadow:0 0 0 1px #df3e4f15,0 0 7px #df3e4f10; } 50% { box-shadow:0 0 0 2px #df3e4f25,0 0 20px #df3e4f35; } }
-@keyframes notice-blink { 0%,100% { border-color:#db4953; box-shadow:inset 0 0 0 2px #db4953; } 50% { border-color:transparent; box-shadow:inset 0 0 0 2px transparent; } }
+@keyframes notice-blink { 0%,100% { opacity:1; } 50% { opacity:.15; } }
 .attention-fieldset,.assignee-fieldset { border:0; margin:0; padding:0; min-width:0; }
 .attention-fieldset legend,.assignee-fieldset legend { font-size:12px; color:var(--muted); margin-bottom:10px; }
 .attention-picker { display:grid; grid-template-columns:repeat(5,1fr); gap:6px; }
@@ -505,7 +507,8 @@ dialog.notice-focus { width:min(850px,calc(100vw - 48px)); padding:56px 70px 44p
   .focus-actions { flex-direction:column; gap:10px; }.timer-presets { gap:5px; }
 }
 @media(prefers-reduced-motion:reduce) {
-  .attention-glow,.attention-blink,.deadline-glow { animation:none!important; border-color:#db4953!important; box-shadow:inset 0 0 0 1px #db4953; }
+  .attention-glow,.deadline-glow { animation:none!important; border-color:#db4953!important; box-shadow:inset 0 0 0 1px #db4953; }
+  .attention-blink::after { animation:none!important; opacity:1; will-change:auto; }
   .list-progress i { transition:none; }
 }
 .school-settings-link{display:inline-flex;align-items:center;gap:9px;min-height:48px;padding:10px 16px;border:1px solid var(--line);border-radius:9px;color:var(--accent);font-size:14px}

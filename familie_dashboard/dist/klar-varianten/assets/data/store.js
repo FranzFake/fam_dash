@@ -10,6 +10,8 @@ import { subjectColors } from './subject-colors.js';
 import { webUntisNoticeSettings } from './webuntis-notice-settings.js';
 import { createAppSettingsClient, settingsSnapshot } from './app-settings.js';
 import { applyAppSettings, collectAppSettings, legacyAppSettings, validateAppSettings } from './app-settings-schema.js';
+// Server-side consumers of the data store have no document to protect.
+if (typeof document !== 'undefined' && document.documentElement) await import('../display-lock.js');
 const KEY = 'family-dashboard:klar-proposals:v1';
 const SHARED_KEY = 'family-dashboard:app-settings:v1';
 export const UI_KEY = 'family-dashboard:klar-appearance:v1';
