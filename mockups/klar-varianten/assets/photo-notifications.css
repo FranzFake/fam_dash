@@ -1,0 +1,20 @@
+.photo-notification{position:fixed;inset:0;margin:0;width:100vw;max-width:none;height:100dvh;max-height:none;padding:0;border:0;border-radius:0;background:#101216;color:#f5f6f8;overflow:hidden;font:16px/1.4 system-ui,sans-serif;box-sizing:border-box}
+.photo-notification::backdrop{background:#101216}
+.photo-notification-content{display:flex;flex-direction:column;width:100%;height:100%;min-height:0}
+.photo-notification header{display:flex;align-items:flex-start;justify-content:space-between;gap:24px;padding:24px 32px 18px;flex-shrink:0;background:#191d23}
+.photo-notification header>div{min-width:0}
+.photo-notification header span{display:block;color:#a4b2c6;font-size:13px;letter-spacing:.04em;margin-bottom:5px}
+.photo-notification h2{margin:0;font-size:clamp(22px,2.3vw,38px);line-height:1.2;color:inherit;overflow-wrap:anywhere}
+.photo-notification header p{margin:8px 0 0;font-size:18px;white-space:pre-wrap;overflow-wrap:anywhere;max-height:15vh;overflow:auto;color:#d5dce5}
+.photo-notification header button{display:grid;place-items:center;flex-shrink:0;width:56px;height:56px;border:1px solid #59616f;border-radius:16px;background:#2c323c;color:#fff;font-size:26px;cursor:pointer}
+.photo-notification header button:focus-visible{outline:3px solid #9fbded;outline-offset:3px}
+.photo-notification-image{position:relative;flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:12px 24px;overflow:hidden}
+.photo-notification-image img{display:block;max-width:100%;max-height:100%;width:100%;height:100%;object-fit:contain}
+.photo-notification-image p{position:absolute;inset:auto 20px 20px;background:#252b34;color:#fff;border-radius:10px;padding:16px;text-align:center}
+.photo-notification footer{display:flex;justify-content:space-between;gap:16px;padding:10px 32px 14px;font-size:14px;color:#aeb8c8;flex-shrink:0}
+.photo-notification output{font-variant-numeric:tabular-nums;color:#fff}
+.photo-notification-progress{height:4px;background:#343b47;flex-shrink:0}
+.photo-notification-progress i{display:block;width:100%;height:100%;background:#9abdec;transform-origin:left;transition:transform .1s linear}
+.photo-notification [hidden]{display:none!important}
+@media(max-width:600px){.photo-notification header{padding:18px;gap:12px}.photo-notification header p{font-size:15px}.photo-notification-image{padding:8px}.photo-notification footer{padding:10px 18px}.photo-notification header button{width:48px;height:48px}}
+@media(prefers-reduced-motion:reduce){.photo-notification-progress i{transition:none}}

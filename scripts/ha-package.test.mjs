@@ -63,5 +63,6 @@ test('future add-on packages include the shared settings server and its schema d
     assert.ok(packager.includes(`mockups/klar-varianten/assets/data/${file}`));
     assert.ok(dockerfile.includes(`COPY mockups/klar-varianten/assets/data/${file} `));
   }
-  for (const file of ['webuntis-monitor.mjs','webuntis-changes.mjs','waste-api.mjs','waste-providers.mjs','waste-calendar.mjs','icloud-waste-calendar.mjs']) assert.ok(packager.includes(file));
+  for (const file of ['webuntis-monitor.mjs','webuntis-changes.mjs','waste-api.mjs','waste-providers.mjs','waste-calendar.mjs','icloud-waste-calendar.mjs','photo-notifications.mjs']) assert.ok(packager.includes(file));
+  assert.match(await readFile(path.join(root,'home-assistant/familie_dashboard/config.yaml.template'),'utf8'),/map:\s*\n\s*- media:ro/);
 });

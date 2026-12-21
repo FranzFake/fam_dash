@@ -1,5 +1,5 @@
 name: Familien-Dashboard
-version: "1.1.0"
+version: "1.2.0"
 slug: familie_dashboard
 description: Familienkalender, Haushalt, Stundenpläne und Routen mit iCloud, WebUntis und Google Maps.
 url: https://github.com/FranzFake/fam_dash/tree/main/familie_dashboard
@@ -11,11 +11,18 @@ boot: auto
 init: true
 ingress: true
 ingress_port: 8099
+ports:
+  8098/tcp: 8098
+ports_description:
+  8098/tcp: Direkter Dashboard-Zugriff im Heimnetz
 panel_icon: mdi:calendar-account
 panel_title: Familie
 panel_admin: false
 homeassistant_api: true
+map:
+  - media:ro
 options: {}
 schema:
   google_routes_key: password?
   google_tiles_key: password?
+  direct_access_password: password?

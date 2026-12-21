@@ -1,8 +1,11 @@
 /* Also applied before CSS loads by the inline appearance bootstrap. */
-html[data-display-lock],html[data-display-lock] body { background:#000!important; color-scheme:dark!important; }
+html[data-display-lock],html[data-display-lock] body,#display-lock,#display-lock::backdrop { transition:none!important; }
+html[data-display-lock="pending"],html[data-display-lock="pending"] body { background:var(--display-pending-canvas,var(--canvas,#10151e))!important; }
+html[data-display-lock="locked"],html[data-display-lock="locked"] body { background:#000!important; color-scheme:dark!important; }
 html[data-display-lock] body>:not(#display-lock) { visibility:hidden!important; }
 #display-lock { position:fixed; inset:0; width:100vw; height:100dvh; max-width:none; max-height:none; margin:0; padding:0; border:0; border-radius:0; background:#000; color:#e4e4e4; box-shadow:none; overflow:auto; overscroll-behavior:contain; color-scheme:dark; }
 #display-lock::backdrop { background:#000; backdrop-filter:none; }
+html[data-display-lock="pending"] #display-lock,html[data-display-lock="pending"] #display-lock::backdrop { background:var(--display-pending-canvas,var(--canvas,#10151e)); }
 #display-lock[open] { display:grid; place-items:center; }
 #display-lock [hidden] { display:none!important; }
 .display-pin { width:min(340px,calc(100vw - 48px)); padding:30px 0; text-align:center; }

@@ -17,7 +17,7 @@ await mkdir(app, { recursive: true });
 await cp(path.join(source, 'index.html'), path.join(target, 'index.html'));
 await cp(path.join(source, 'klar-varianten', 'unterwegs.html'), path.join(app, 'unterwegs.html'));
 await cp(path.join(source, 'klar-varianten', 'fahrt.html'), path.join(app, 'fahrt.html'));
-for (const file of ['index.html', '01-kompakt.html', '02-wetterband.html', '03-fokus.html', 'stundenplaene.html', 'aufgaben.html', 'notizen.html', 'einkauf.html', 'einstellungen.html', 'belohnungen.html']) await cp(path.join(source, 'klar-varianten', file), path.join(app, file));
+for (const file of ['index.html', 'dashboard.html', '01-kompakt.html', '02-wetterband.html', '03-fokus.html', 'stundenplaene.html', 'aufgaben.html', 'notizen.html', 'einkauf.html', 'apps.html', 'einstellungen.html', 'belohnungen.html']) await cp(path.join(source, 'klar-varianten', file), path.join(app, file));
 await cp(path.join(source, 'klar-varianten/assets'), path.join(app, 'assets'), { recursive: true, filter: async file => (await stat(file)).isDirectory() || !/^preview-.*\.png$/.test(path.basename(file)) && /\.(js|css|txt|svg|png)$/.test(file) });
 // Keep the inline, request-free appearance restore identical in every entry page.
 const appearanceBoot = (await readFile(path.join(source, 'klar-varianten/assets/appearance-boot.js'), 'utf8')).trim();

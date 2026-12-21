@@ -173,6 +173,38 @@ test('recurrence retains local wall time across DST and honors exceptions', () =
   assert.equal(parseCalendar(newCalendarEvent(eventValue)).getFirstSubcomponent('vevent').getFirstPropertyValue('summary'), eventValue.title);
 });
 
+test('last-day rules with a day candidate list yield one occurrence per month, including leap years and count limits', () => {
+  const source = (rule, properties = '') => calendar(`BEGIN:VEVENT\nUID:month-end-fixture\nDTSTART;TZID=Europe/Berlin:20271231T210000\nDTEND;TZID=Europe/Berlin:20271231T211500\nRRULE:${rule}\n${properties}SUMMARY:Prueftermin\nEND:VEVENT`);
+  const rule = 'FREQ=MONTHLY;BYMONTHDAY=28,29,30,31;BYSETPOS=-1';
+  const ics = source(rule + ';COUNT=4');
+  const events = expandResource({ ics }, '2027-12-28', '2028-05-01');
+  assert.deepEqual(events.map(event => [event.date, event.time, event.end]), [
+    ['2027-12-31', '21:00', '21:15'], ['2028-01-31', '21:00', '21:15'], ['2028-02-29', '21:00', '21:15'], ['2028-03-31', '21:00', '21:15']
+  ]);
+  assert.equal(ics, source(rule + ';COUNT=4'), 'Source data remains unchanged');
+  assert.deepEqual(events[0].originalComponent.getFirstPropertyValue('rrule').toJSON(), parseCalendar(ics).getFirstSubcomponent('vevent').getFirstPropertyValue('rrule').toJSON());
+  const normalFebruary = source(rule.replace('MONTHLY', 'YEARLY') + ';BYMONTH=2').replaceAll('20271231', '20270228');
+  assert.deepEqual(expandResource({ ics: normalFebruary }, '2027-02-01', '2027-03-01').map(e => e.date), ['2027-02-28']);
+  const until = source(rule + ';UNTIL=20280228T225959Z');
+  assert.deepEqual(expandResource({ ics: until }, '2027-12-01', '2028-04-01').map(e => e.date), ['2027-12-31', '2028-01-31']);
+});
+
+test('annual month-end selectors retain explicit extra dates, exclusions and moved or cancelled exceptions', () => {
+  const master = properties => `BEGIN:VEVENT\nUID:annual-end-fixture\nDTSTART;TZID=Europe/Berlin:20201231T210000\nDTEND;TZID=Europe/Berlin:20201231T211500\nRRULE:FREQ=YEARLY;BYMONTH=12;BYMONTHDAY=28,29,30,31;BYSETPOS=-1\n${properties}SUMMARY:Prueftermin\nEND:VEVENT`;
+  const range = ['2027-12-28', '2028-01-04'];
+  assert.deepEqual(expandResource({ ics: calendar(master('')) }, ...range).map(e => e.date), ['2027-12-31']);
+  assert.deepEqual(expandResource({ ics: calendar(master('RDATE;TZID=Europe/Berlin:20271228T210000\n')) }, ...range).map(e => e.date), ['2027-12-28', '2027-12-31']);
+  assert.equal(expandResource({ ics: calendar(master('EXDATE;TZID=Europe/Berlin:20271231T210000\n')) }, ...range).length, 0);
+  const exception = status => `\nBEGIN:VEVENT\nUID:annual-end-fixture\nRECURRENCE-ID;TZID=Europe/Berlin:20271231T210000\nDTSTART;TZID=Europe/Berlin:20271230T200000\nDTEND;TZID=Europe/Berlin:20271230T201500\n${status}SUMMARY:Pruefausnahme\nEND:VEVENT`;
+  const moved = expandResource({ ics: calendar(master('') + exception('')) }, ...range);
+  assert.deepEqual(moved.map(e => [e.date, e.time, e.recurrence]), [['2027-12-30', '20:00', '2027-12-31T21:00:00']]);
+  assert.equal(expandResource({ ics: calendar(master('') + exception('STATUS:CANCELLED\n')) }, ...range).length, 0);
+  const allDays = master('').replace('28,29,30,31', Array.from({ length: 31 }, (_, i) => i + 1).join(','));
+  assert.deepEqual(expandResource({ ics: calendar(allDays) }, ...range).map(e => e.date), ['2027-12-31']);
+  const actualFour = master('').replace(';BYSETPOS=-1', '');
+  assert.equal(expandResource({ ics: calendar(actualFour) }, ...range).length, 4, 'A real rule for four days must remain four events');
+});
+
 test('disconnect removes access; simultaneous reads share the same bounded request', async () => {
   const { api, calls } = fixture(); await connect(api);
   const result = await Promise.all([request(api, range), request(api, range)]); assert.ok(result.every(r => r.status === 200)); assert.equal(calls.filter(c => c.method === 'REPORT').length, 3);

@@ -11,6 +11,8 @@ import { createWasteApi } from './waste-api.mjs';
 import { createDisplayControlApi } from './display-control-api.mjs';
 import { authorizeIngress, localApiHeaders } from './ha-ingress.mjs';
 import { randomUUID } from 'node:crypto';
+import { createDirectAccess } from './direct-access.mjs';
+import { createPhotoNotifications } from './photo-notifications.mjs';
 
 const base = '/local/familie/';
 const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.svg': 'image/svg+xml', '.txt': 'text/plain; charset=utf-8' };
@@ -21,6 +23,8 @@ export function addonOptions(value) {
     if (value[name] !== undefined && (typeof value[name] !== 'string' || value[name].length > 1000 || /[\r\n\0]/.test(value[name]))) throw Error('Google-Schlüssel in der Add-on-Konfiguration prüfen.');
     options[name] = value[name]?.trim() || '';
   }
+  if (value.direct_access_password !== undefined && (typeof value.direct_access_password !== 'string' || value.direct_access_password.length > 256 || /[\r\n\0]/.test(value.direct_access_password))) throw Error('Direktzugriff-Konfiguration prüfen.');
+  if (value.direct_access_password !== undefined) options.direct_access_password = value.direct_access_password;
   return options;
 }
 
@@ -30,13 +34,22 @@ export async function createHaServer({ root, options = {}, supervisorIp, fetchIm
   const organizer=createOrganizerApi({connectionStore});
   const icloud=createICloudApi({fetchImpl,connectionStore});
   const display=createDisplayControlApi({connectionStore,fetchImpl,supervisorToken,authorizeSettings:organizer.authorizeSettings,revokeSettings:organizer.revokeSettings});
-  const handlers = [display, createAppSettingsApi({ connectionStore }), organizer, createWasteApi({connectionStore,fetchImpl,authorizeSettings:organizer.authorizeSettings,calendar:icloud}), createWebUntisApi({ fetchImpl, connectionStore }), icloud,
+  const notifications=createPhotoNotifications({connectionStore,fetchImpl,supervisorToken,authorizeSettings:organizer.authorizeSettings,isLocked:display.isLocked});
+  const handlers = [display, notifications, createAppSettingsApi({ connectionStore }), organizer, createWasteApi({connectionStore,fetchImpl,authorizeSettings:organizer.authorizeSettings,calendar:icloud}), createWebUntisApi({ fetchImpl, connectionStore }), icloud,
     createGoogleTilesApi({ fetchImpl, apiKey: keys.google_tiles_key || keys.google_routes_key }),
     createGoogleRoutesApi({ fetchImpl, apiKey: keys.google_routes_key })];
-  const server = http.createServer(async (req, res) => {
+  const directAccess = createDirectAccess({password:keys.direct_access_password,connectionStore});
+  const handleRequest = direct => async (req, res) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'same-origin');
-    if (!authorizeIngress(req, { supervisorIp })) {
+    // A machine sender authenticates only this exact endpoint with its own key.
+    // Every browser route below still requires the normal direct/ingress login.
+    if (direct && req.url?.split('?')[0] === '/local/familie/api/notify') {
+      const url = new URL(req.url, 'http://127.0.0.1:8098');
+      if (await notifications.accept(req,res,url)) return;
+    }
+    if (direct ? await directAccess(req,res) : !authorizeIngress(req, { supervisorIp })) {
+      if (direct) return;
       res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
       return res.end('Bitte über Home Assistant öffnen.');
     }
@@ -70,10 +83,12 @@ export async function createHaServer({ root, options = {}, supervisorIp, fetchIm
       if (!res.headersSent) res.writeHead(404);
       res.end();
     }
-  });
+  };
+  const server = http.createServer(handleRequest(false));
+  server.createDirectServer = () => http.createServer(handleRequest(true));
   const reconnect = () => Promise.all(handlers.filter(h => h.reconnect).map(h => h.reconnect()));
   let timer;
   server.once('listening', () => { void reconnect(); timer = setInterval(() => { void reconnect(); }, 15000); timer.unref(); });
-  server.once('close', () => { clearInterval(timer); });
+  server.once('close', () => { clearInterval(timer); notifications.close(); });
   return server;
 }

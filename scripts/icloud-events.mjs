@@ -32,6 +32,31 @@ const status = component => String(component.getFirstPropertyValue('status') || 
 const invitation = component => component.hasProperty('attendee') || component.hasProperty('organizer');
 const clone = component => new ICAL.Component(structuredClone(component.toJSON()));
 
+function isMonthEndSelection(rule) {
+  const parts = rule.parts, days = parts.BYMONTHDAY || [];
+  if (!['MONTHLY', 'YEARLY'].includes(rule.freq) || parts.BYSETPOS?.length !== 1 || parts.BYSETPOS[0] !== -1) return false;
+  if (rule.freq === 'YEARLY' && parts.BYMONTH?.length !== 1) return false;
+  if (![28, 29, 30, 31].every(day => days.includes(day)) || !days.every(day => day >= 1 && day <= 31)) return false;
+  // Position applies to times as well as days. Do not rewrite rules that select
+  // several times per day, weekdays or other intersecting date restrictions.
+  if (Object.keys(parts).some(key => !['BYMONTHDAY', 'BYSETPOS', 'BYMONTH', 'BYHOUR', 'BYMINUTE', 'BYSECOND'].includes(key))) return false;
+  return ['BYHOUR', 'BYMINUTE', 'BYSECOND'].every(key => !parts[key] || parts[key].length <= 1);
+}
+function recurrenceIterator(event) {
+  if (!event.component.getAllProperties('rrule').some(property => isMonthEndSelection(property.getFirstValue()))) return event.iterator();
+  // Some producers express the final day as 28,29,30,31 + BYSETPOS=-1.
+  // ical.js ignores BYSETPOS for this combination and emits four occurrences.
+  // The equivalent BYMONTHDAY=-1 is supported, including COUNT and UNTIL.
+  // Normalize a private expansion copy only; preserve the source and overrides.
+  const component = new ICAL.Component(structuredClone(event.component.toJSON()), event.component.parent);
+  for (const property of component.getAllProperties('rrule')) {
+    const rule = property.getFirstValue();
+    if (!isMonthEndSelection(rule)) continue;
+    rule.setComponent('BYMONTHDAY', [-1]); delete rule.parts.BYSETPOS; property.setValue(rule);
+  }
+  return new ICAL.Event(component).iterator();
+}
+
 export function expandResource(resource, from, to) {
   const calendar = parseCalendar(resource.ics), components = calendar.getAllSubcomponents('vevent'), result = new Map();
   const rangeStart = localInstant(from), rangeEnd = localInstant(to);
@@ -58,7 +83,7 @@ export function expandResource(resource, from, to) {
     const exceptions = components.filter(c => c.hasProperty('recurrence-id') && c.getFirstPropertyValue('uid') === uid);
     const event = new ICAL.Event(component, { exceptions });
     if (!event.isRecurring()) { add(event, event.startDate, { item: event, startDate: event.startDate, endDate: event.endDate }, false); continue; }
-    const iterator = event.iterator(); let occurrence, count = 0;
+    const iterator = recurrenceIterator(event); let occurrence, count = 0;
     while ((occurrence = iterator.next())) {
       if (++count > 50000) throw new CalendarError('Diese Terminserie ist zu umfangreich für den gewählten Zeitraum.', 413);
       if (instant(occurrence, component.getFirstProperty('dtstart')) >= rangeEnd) break;

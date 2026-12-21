@@ -6,7 +6,7 @@ import { icon } from './icons.js';
 import { pageLayout } from './page-layout.js';
 import { initShell } from './shell.js';
 import { initAppearance } from './appearance.js';
-import { readCalendarSettings } from './calendar-settings.js';
+import { attachCalendarSettings, readCalendarSettings } from './calendar-settings.js';
 import { attachCalendarColors } from './calendar-color-settings.js';
 import { attachHouseholdColors, readHouseholdColors } from './household-color-settings.js';
 import { readTransitSettings } from './transit-settings.js';
@@ -27,6 +27,7 @@ import { attachRewardEntrySettings } from './reward-entry-settings.js';
 import { attachWebUntisNoticeSettings, readWebUntisNotice } from './webuntis-notice-settings.js';
 import { attachWasteSettings } from './waste-settings.js';
 import { attachDisplaySettings } from './display-settings.js';
+import { attachPhotoNotificationSettings } from './photo-notification-settings.js';
 
 let unlocked = false, lockTimer;
 function scheduleLock() {
@@ -53,6 +54,7 @@ function render() {
     form.dataset.revision = String(appSettings.revision);
     updateSettingsStatus();
     attachSettingsTabs(form);
+    attachCalendarSettings(form);
     attachCalendarColors(form);
     attachHouseholdColors(form);
     attachNightAppearance(form);
@@ -61,6 +63,7 @@ function render() {
     attachWebUntisNoticeSettings(form);
     attachWasteSettings(form);
     attachDisplaySettings(form);
+    attachPhotoNotificationSettings(form);
     submit.disabled = true;
     loadTimetableSettings(form).then(() => {
       if (form.isConnected && unlocked) {

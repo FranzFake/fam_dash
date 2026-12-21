@@ -11,6 +11,7 @@ let theme = saved?.theme === 'night' ? 'night' : 'day';
 let dimmed = false, idleTimer, settings, previewSettings = null, previewSubjectColors = null, blockClickUntil = 0, cachedPalette, restoreFrame;
 function apply() {
   const root = document.documentElement, colors = previewSettings ?? settings, palette = nightPalette(colors?.nightDarkness, colors);
+  if (!root) return;
   const appearance = dimmed ? 'night' : theme;
   root.dataset.appearance = appearance;
   root.dataset.selectedTheme = theme;
@@ -26,6 +27,7 @@ function apply() {
   // Keep the native viewport color explicit, also while WebView discards and
   // recreates compositor surfaces after the display has been asleep.
   root.style.backgroundColor = background; root.style.color = foreground;
+  root.style.setProperty('--display-pending-canvas',background);
   root.style.colorScheme = appearance === 'night' ? 'dark' : 'light';
   try {
     const frame = window.frameElement;
@@ -46,6 +48,7 @@ function apply() {
 }
 function schedule() { clearTimeout(idleTimer); if (settings?.idle > 0 && !dimmed) idleTimer = setTimeout(() => { if (!document.querySelector('dialog[open]')) dim(); else schedule(); }, settings.idle * 60000); }
 function setDimmed(value) {
+  if (!document.documentElement) return;
   dimmed = value;
   document.documentElement.classList.toggle('dimming', value);
   const preview = document.querySelector('form[data-form="settings-page"] input[name="dim"]');
@@ -59,15 +62,17 @@ function dim() { if (!dimmed) setDimmed(true); }
 function wake() { if (dimmed) setDimmed(false); }
 function suspendPaint() {
   // Freeze colors before the browser captures a history/resume snapshot.
-  document.documentElement.dataset.appearanceBoot = '';
+  if (document.documentElement) document.documentElement.dataset.appearanceBoot = '';
   cancelAnimationFrame(restoreFrame);
 }
 function restorePaint() {
+  const root = document.documentElement;
+  if (!root) return;
   suspendPaint();
   apply();
   // Finish a painted frame before enabling intentional color transitions.
   cancelAnimationFrame(restoreFrame);
-  restoreFrame = requestAnimationFrame(() => { restoreFrame = requestAnimationFrame(() => { delete document.documentElement.dataset.appearanceBoot; }); });
+  restoreFrame = requestAnimationFrame(() => { restoreFrame = requestAnimationFrame(() => { delete root.dataset.appearanceBoot; }); });
 }
 export function initAppearance(getSettings) {
   settings = getSettings(); restorePaint(); schedule();

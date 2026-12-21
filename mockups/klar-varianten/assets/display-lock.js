@@ -1,5 +1,6 @@
 import { displayRequest } from './data/display-api.js';
 import { icon } from './icons.js';
+import { navigateApp } from './page-navigation.js';
 
 // This module has no dependency on app data. Its initial gate runs before the
 // store and every page that imports the store can read or render family data.
@@ -34,7 +35,7 @@ function drawDigits() {
 }
 function message(text) {if (dialog) dialog.querySelector('.display-pin-error').textContent = text;}
 function obscure() {
-  root.dataset.displayLock = 'pending';mount();
+  root.dataset.displayLock = lastState?.locked ? 'locked' : 'pending';mount();
   document.querySelectorAll('dialog[open]:not(#display-lock)').forEach(d => d.close());
   document.getElementById('app')?.setAttribute('inert','');
   if (!dialog.open) dialog.showModal();
@@ -58,9 +59,10 @@ function setState(state, {announce = false} = {}) {
     window.dispatchEvent(new Event('display-locked'));
     if (announce && (state.error || state.screenError)) {showKeypad();message([state.screenError,state.error].filter(Boolean).join(' '));}
   } else {
+    const needsReload = wasLocked && !booting;
     reveal();lastState = state;
     // On another display the successful unlock must also discard stale forms.
-    if (wasLocked && !booting && root.dataset.displayLock === undefined) location.reload();
+    if (needsReload && root.dataset.displayLock === undefined) location.reload();
   }
 }
 async function refresh(cover = false) {
@@ -89,7 +91,7 @@ async function unlock() {
 }
 export async function deactivateDisplay() {
   if (submitting) return;
-  submitting = true;generation++;obscure();
+  submitting = true;generation++;obscure();root.dataset.displayLock = 'locked';
   try {setState(await displayRequest('deactivate',{}),{announce:true});}
   catch (error) {
     // A lost reply may follow a successful durable lock: query authority before
@@ -98,7 +100,7 @@ export async function deactivateDisplay() {
     catch {showKeypad();message('Sperrzustand nicht erreichbar. Bitte Verbindung prüfen.');return;}
     if (!lastState?.locked && !root.hasAttribute('data-display-lock')) {
       window.dispatchEvent(new CustomEvent('display-lock-error',{detail:error.message}));
-      if (error.status === 409) location.href = './einstellungen.html#display-settings';
+      if (error.status === 409) navigateApp('./einstellungen.html#display-settings');
     }
   } finally {submitting = false;}
 }
@@ -113,8 +115,8 @@ document.addEventListener('keydown',event => {
 },true);
 window.addEventListener('pageshow',event => {if (event.persisted) {suspended = false;void refresh(true);}});
 window.addEventListener('pagehide',() => {suspended = true;obscure();});
-window.addEventListener('online',() => {void refresh(true);});
-window.addEventListener('focus',() => {if (!suspended) void refresh(true);});
+window.addEventListener('online',() => {void refresh();});
+window.addEventListener('focus',() => {if (!suspended) void refresh();});
 document.addEventListener('visibilitychange',() => {
   suspended = document.hidden;
   if (suspended) {digits = '';keypadVisible = false;obscure();dialog.querySelector('.display-pin').hidden = true;}

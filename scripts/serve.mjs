@@ -1,4 +1,5 @@
 import http from 'node:http';
+import { randomUUID } from 'node:crypto';
 import { readFile, stat } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
@@ -12,6 +13,7 @@ import { createOrganizerApi } from './organizer-api.mjs';
 import { createWasteApi } from './waste-api.mjs';
 import { createDisplayControlApi } from './display-control-api.mjs';
 import { openConnectionStore } from './connection-store.mjs';
+import { createPhotoNotifications } from './photo-notifications.mjs';
 
 try { loadServerEnvironment(); }
 catch (error) { console.error(error.message); process.exit(1); }
@@ -19,6 +21,7 @@ catch (error) { console.error(error.message); process.exit(1); }
 const root = path.resolve(fileURLToPath(new URL('../mockups/', import.meta.url)));
 const base = '/local/familie/';
 const port = Number(process.env.FAMILY_PORT || 3145);
+const instance = randomUUID();
 const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml' };
 const connectionStore = await openConnectionStore(fileURLToPath(new URL('../.local/app-settings/', import.meta.url)));
 const webuntis = createWebUntisApi({connectionStore});
@@ -28,12 +31,20 @@ const googleTiles = createGoogleTilesApi();
 const appSettings = createAppSettingsApi({connectionStore});
 const organizer = createOrganizerApi({connectionStore});
 const display = createDisplayControlApi({connectionStore,authorizeSettings:organizer.authorizeSettings,revokeSettings:organizer.revokeSettings});
+const notifications = createPhotoNotifications({connectionStore,authorizeSettings:organizer.authorizeSettings,isLocked:display.isLocked});
 const waste = createWasteApi({connectionStore,authorizeSettings:organizer.authorizeSettings,calendar:icloud});
 const server = http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url, 'http://localhost');
+    if (await notifications.accept(req,res,url)) return;
     if (display.guard(req,res,url)) return;
+    if (req.method === 'GET' && url.pathname === base + 'api/runtime') {
+      const build = await readFile(path.resolve(root,'../dist/build-info.json'),'utf8').then(raw=>JSON.parse(raw).build).catch(()=>'development');
+      res.writeHead(200,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});
+      return res.end(JSON.stringify({instance,build}));
+    }
     if (await display(req,res,url)) return;
+    if (await notifications(req,res,url)) return;
     if (await appSettings(req, res, url)) return;
     if (await organizer(req, res, url)) return;
     if (await waste(req, res, url)) return;
@@ -59,5 +70,5 @@ const server = http.createServer(async (req, res) => {
 });
 let monitorTimer;
 server.once('listening',()=>{void display.reconnect();void icloud.reconnect();void webuntis.reconnect();void waste.reconnect();monitorTimer=setInterval(()=>{void display.reconnect();void icloud.reconnect();void webuntis.reconnect();void waste.reconnect();},15000);monitorTimer.unref();});
-server.once('close',()=>clearInterval(monitorTimer));
+server.once('close',()=>{clearInterval(monitorTimer);notifications.close();});
 server.listen(port, '127.0.0.1', () => console.log(`Familien-Dashboard: http://127.0.0.1:${port}${base}`));

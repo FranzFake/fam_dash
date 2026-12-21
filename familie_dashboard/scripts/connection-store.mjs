@@ -48,7 +48,7 @@ export async function openConnectionStore(directory) {
       queue = task.catch(() => {});
       return task;
     };
-    const check = name => { if (!['icloud', 'webuntis:oskar', 'webuntis:karl', 'webuntis-monitor', 'app-settings', 'organizer', 'waste-collection', 'display-control'].includes(name)) throw Error('Unbekannte Datenverbindung.'); };
+    const check = name => { if (!['icloud', 'webuntis:oskar', 'webuntis:karl', 'webuntis-monitor', 'app-settings', 'organizer', 'waste-collection', 'display-control', 'direct-access', 'photo-notifications'].includes(name)) throw Error('Unbekannte Datenverbindung.'); };
     return {
       get(name) { check(name); return structuredClone(records[name] || null); },
       set(name, value) { check(name); const copy = structuredClone(value); return commit(next => { next[name] = copy; }); },

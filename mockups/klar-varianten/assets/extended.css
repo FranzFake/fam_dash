@@ -85,10 +85,12 @@ dialog:has([data-weather-radar]) { width:min(960px,calc(100vw - 32px)); }
 .calendar-sync-error { flex-shrink:0; display:flex; align-items:center; gap:12px; font-size:11px; padding:7px 14px; background:var(--coral-bg); color:var(--coral-ink); }
 .calendar-sync-error button { min-height:30px; font-size:11px; margin-left:auto; flex-shrink:0; }
 .calendar-body:not(.month-body) { overflow:hidden; }
-.calendar-time-layout { height:100%; min-height:0; overflow:auto; overscroll-behavior:contain; scrollbar-width:thin; }
+.calendar-time-layout { height:100%; min-height:0; overflow:auto; overflow-anchor:none; overscroll-behavior:contain; scrollbar-width:thin; }
 .calendar-time-layout>.time-grid { min-width:calc(57px + var(--columns) * 110px); min-height:100%; height:100%; grid-template-rows:59px var(--time-row,minmax(0,1fr)); }
 .calendar-time-layout>.time-grid.has-all-day { grid-template-rows:59px auto var(--time-row,minmax(0,1fr)); }
 .calendar-time-layout>.time-grid.fixed-hours { height:auto; --time-row:calc(var(--hours) * var(--hour-height) + 16px); align-content:start; }
+.calendar-time-layout>.time-grid.dynamic-hours.fixed-hours { min-height:0; }
+.calendar-scroll-tail { pointer-events:none; }
 .time-grid>.time-head,.time-grid>.day-head { position:sticky; top:0; z-index:12; background:var(--panel); }
 .time-grid>.day-head.is-today { background:var(--soft); }
 :root { --weekend-bg:color-mix(in srgb,#f2f3f5 45%,var(--panel)); }
@@ -103,6 +105,7 @@ dialog:has([data-weather-radar]) { width:min(960px,calc(100vw - 32px)); }
 .calendar-settings { border:0; border-top:1px solid var(--line); padding:16px 0 0; margin:0; min-width:0; }
 .calendar-settings legend { font-size:14px; font-weight:650; padding:0 10px 0 0; }
 .calendar-settings .hint { margin-top:12px; }
+.calendar-settings [hidden] { display:none; }
 @media(max-width:1150px) { .calendar-card { height:780px; } }
 .all-day-grid { display:grid; grid-template-columns:57px repeat(var(--columns),minmax(0,1fr)); max-height:110px; flex-shrink:0; overflow:auto; border-bottom:1px solid var(--line); }
 .all-day-grid>span { font-size:9px; color:var(--muted); padding:12px 3px; }

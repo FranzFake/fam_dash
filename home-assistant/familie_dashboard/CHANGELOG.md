@@ -1,5 +1,14 @@
 # Änderungen
 
+## 1.2.0
+
+- Direkter Browserzugriff über Port 8098 mit eigenem Zugangskennwort und dauerhaft gespeicherter Geräteanmeldung; Home-Assistant-Ingress bleibt verfügbar.
+- Dauerhaft geladener Dashboard-Rahmen für flüssigere Seitenwechsel sowie verbesserter dunkler Start und Wiederaufnahme aus dem Ruhemodus.
+- Dynamische Kalenderhöhe mit einstellbarer maximaler Stundenhöhe bis 72 Pixeln und ungefähr einer Stunde Vorlauf vor der aktuellen Zeit.
+- Neue Apps-Seite zum Öffnen der installierten Cookidoo-App auf Android und Rückkehr zum Kalender unter Beachtung der Displaysperre.
+- Foto-Hinweise aus Home-Assistant-Automationen mit geschütztem Sendeendpunkt, Vollbildanzeige, Countdown und einstellbarer Standzeit; lesender Zugriff auf die Medienfreigabe.
+- Korrigierte Auswertung von Wiederholungsregeln für den letzten Monatstag, die zuvor mehrere zusätzliche Termine anzeigen konnten; Serienausnahmen bleiben erhalten.
+
 ## 1.1.0
 
 - Displaysperre über „Deaktivieren“ mit eigener PIN und zentral gespeichertem Sperrstatus; Freigabe über ein Ziffernfeld auf schwarzem Hintergrund ohne Bildschirmtastatur.

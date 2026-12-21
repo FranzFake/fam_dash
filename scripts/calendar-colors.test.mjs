@@ -7,7 +7,7 @@ import { readCalendarSettings } from '../mockups/klar-varianten/assets/calendar-
 test('Existing settings get independent color defaults; partial/invalid selections cannot inject CSS', () => {
   const old = { hourHeight: 80, rollingDays: 9, allowCalendarWrites: false };
   const upgraded = calendarPreferences(old);
-  assert.deepEqual(upgraded, { ...old, calendarColors: { ...defaultCalendarColors } });
+  assert.deepEqual(upgraded, { ...old, dynamicHourHeightMax:72, calendarColors: { ...defaultCalendarColors } });
   assert.equal(old.calendarColors, undefined);
   upgraded.calendarColors.family = '#ff0000';
   assert.equal(calendarColors().family, '#237d60');
@@ -21,7 +21,7 @@ test('Saving colors preserves calendar layout and read-only access', () => {
   form.set('hourHeight', '96'); form.set('rollingDays', '10');
   form.set('calendarColor-family', '#FF0000'); form.set('calendarColor-oskar', '#ffffff'); form.set('calendarColor-karl', '#332211');
   assert.deepEqual(readCalendarSettings(form), {
-    hourHeight: 96, rollingDays: 10, allowCalendarWrites: false,
+    hourHeight: 96, dynamicHourHeightMax:72, rollingDays: 10, allowCalendarWrites: false,
     calendarColors: { family: '#ff0000', oskar: '#ffffff', karl: '#332211' }
   });
 });

@@ -14,7 +14,7 @@ function appearanceHarness({ theme = 'night', palette = nightPalette(85), blocke
   const values = new Map([[UI_KEY, JSON.stringify({ theme })], [NIGHT_PALETTE_KEY, JSON.stringify(palette)]]);
   const properties = new Map(), classes = new Set(), frames = new Map(), documentEvents = new Map(), windowEvents = new Map();
   let frameId = 0, settings = { nightDarkness: 85, idle: 0, dim: 35 }, writes = 0;
-  const root = { dataset: {}, style: { setProperty: (name, value) => properties.set(name, value), removeProperty: name => properties.delete(name) }, classList: { toggle(name, on) { if (on) classes.add(name); else classes.delete(name); } } };
+  const root = { dataset: {}, hasAttribute:()=>false, style: { setProperty: (name, value) => properties.set(name, value), removeProperty: name => properties.delete(name) }, classList: { toggle(name, on) { if (on) classes.add(name); else classes.delete(name); } } };
   const meta = {}, scheme = {content:'dark'}, frame = embedded ? {style:{}} : null, head = { append(value) { Object.assign(meta, value); } };
   const listen = listeners => (name, fn) => { if (!listeners.has(name)) listeners.set(name, []); listeners.get(name).push(fn); };
   const document = { hidden: false, documentElement: root, head, createElement: () => ({}),
@@ -48,7 +48,7 @@ function appearanceHarness({ theme = 'night', palette = nightPalette(85), blocke
 test('every app and redirect page restores appearance inline before styles, content or module requests', async () => {
   const directory = new URL('../mockups/klar-varianten/', import.meta.url);
   const entries = [new URL('../mockups/index.html', import.meta.url), ...(await readdir(directory)).filter(name => name.endsWith('.html')).map(name => new URL(name, directory))];
-  assert.equal(entries.length, 13);
+  assert.equal(entries.length, 15);
   for (const file of entries) {
     const html = await readFile(file, 'utf8'), match = html.match(/<script data-appearance-boot>([\s\S]*?)<\/script>/);
     assert.ok(match, file.pathname); assert.equal(match[1].trim(), boot, 'Entry page must use the canonical appearance bootstrap');
@@ -104,6 +104,14 @@ test('suspending freezes transitions before history and sleep snapshots; resume 
   h.emitDocument('freeze');assert.equal('appearanceBoot' in h.root.dataset,true);
   h.root.dataset.appearance='day';h.emitDocument('resume');assert.equal(h.root.dataset.appearance,'night');
   assert.equal(h.root.style.backgroundColor,nightPalette(85).canvas);
+});
+
+test('retired page documents tolerate late focus, visibility and paint callbacks after navigation', async () => {
+  const h=appearanceHarness();h.boot();await h.init();
+  const writes=h.writes;
+  h.document.documentElement=null;
+  assert.doesNotThrow(()=>{h.emitWindow('blur');h.emitWindow('focus');h.emitDocument('visibilitychange');h.emitDocument('resume');h.paint();h.paint();});
+  assert.equal(h.writes,writes,'A retired document cannot overwrite the appearance cache');
 });
 
 test('upgrades without a paint cache and invalid or unavailable storage never break startup or inject styles', () => {

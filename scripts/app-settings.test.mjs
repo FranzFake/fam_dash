@@ -15,6 +15,18 @@ import {usedTimetableSubjects} from '../mockups/klar-varianten/assets/data/timet
 
 const endpoint = '/local/familie/api/settings';
 
+test('Dynamic calendar mode and maximum are shared across displays and survive a server restart',async t=>{
+  const directory = await temporary(t), server = await listen(t,await openConnectionStore(directory));
+  const first = createAppSettingsClient({fetchImpl:server.fetchImpl}), second = createAppSettingsClient({fetchImpl:server.fetchImpl});
+  await first.initialize();await second.initialize();
+  const values = {hourHeight:'dynamic',dynamicHourHeightMax:56};
+  await first.save(values);await second.refresh();assert.deepEqual(second.values,values);
+  const restarted = await listen(t,await openConnectionStore(directory)), third = createAppSettingsClient({fetchImpl:restarted.fetchImpl});
+  await third.initialize();assert.deepEqual(third.values,values);
+  await third.save({hourHeight:0});assert.equal(third.values.dynamicHourHeightMax,56);
+  for (const invalid of [{hourHeight:'auto'},{dynamicHourHeightMax:0},{dynamicHourHeightMax:31},{dynamicHourHeightMax:73},{dynamicHourHeightMax:48.5},{dynamicHourHeightMax:'56'}]) assert.throws(()=>validateAppSettings(invalid));
+});
+
 test('used subjects combine both plans, historical names and draft entries without duplicate aliases',()=>{
   const timetables={first:{lessons:[[{subject:'Mathe'},{subject:' Lernbereich Gesellschaftswissenschaften '},{subject:''}]]},second:{lessons:[[{subject:'Mathematik'},{subject:'Töpfern'}]]}};
   assert.deepEqual(usedTimetableSubjects(timetables,['Französisch','GeWi'],['Töpfern','Robotik','  ']),['Französisch','GeWi','Mathematik','Robotik','Töpfern']);

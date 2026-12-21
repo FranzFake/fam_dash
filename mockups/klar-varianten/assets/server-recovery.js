@@ -3,7 +3,7 @@ import { createRecoveryState } from './data/server-recovery.js';
 
 let started = false;
 export function initServerRecovery() {
-  if (started || !/^\/api\/hassio_ingress\//.test(location.pathname)) return;
+  if (started) return;
   started = true;
   const state = createRecoveryState();
   let checking = false, pendingReload = false, banner;

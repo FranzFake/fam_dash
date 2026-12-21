@@ -1,0 +1,10 @@
+html,body { width:100%;height:100%;margin:0;overflow:hidden;background:inherit; }
+#dashboard-pages { position:fixed;inset:0;background:inherit; }
+.dashboard-frame { position:absolute;inset:0;display:block;width:100%;height:100%;border:0; }
+/* Keep the outgoing document painted until the new page and its lock check
+   are ready. Opacity allows the prepared page to lay out and paint normally. */
+.dashboard-frame.preparing { opacity:0;pointer-events:none; }
+html[data-navigating]::after { content:"";position:fixed;top:0;left:0;width:20%;height:2px;background:#8aa4c5;z-index:2; }
+#page-load-status { position:fixed;z-index:3;bottom:18px;left:50%;transform:translateX(-50%);padding:10px 16px;border-radius:12px;background:#263345;color:#e4ebf5;font:15px system-ui;display:flex;align-items:center;gap:16px; }
+#page-load-status[hidden] { display:none; }
+#page-load-status button { padding:10px;border:1px solid #71839a;border-radius:8px;color:inherit;background:transparent;font:inherit; }

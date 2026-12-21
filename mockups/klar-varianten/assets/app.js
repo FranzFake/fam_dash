@@ -16,8 +16,9 @@ import { calendarFeed } from './data/calendar-feed.js';
 import { editICloudEvent, initICloudEditor } from './icloud-editor.js';
 import { calendarPreferences } from './data/calendar-preferences.js';
 import { calendarCanWrite } from './data/calendar-access.js';
-import { followCalendarNow, watchCalendarScroll, resumeCalendarFollow } from './calendar-scroll.js';
+import { followCalendarNow, watchCalendarScroll, resumeCalendarFollow, sizeDynamicCalendar } from './calendar-scroll.js';
 import { wasteSlot, initWaste, wasteCalendarBadges } from './waste-view.js';
+import { navigateApp } from './page-navigation.js';
 
 const params = new URLSearchParams(location.search);
 const requestedMode = params.get('view') === 'workweek' ? 'rolling' : params.get('view');
@@ -63,15 +64,16 @@ function weekNumber(d) { const x = dateObj(d); x.setUTCDate(x.getUTCDate() + 4 -
 const weekendClass = date => [0, 6].includes(dateObj(date).getUTCDay()) ? 'is-weekend' : '';
 const calendarColumns = () => state.mode === 'day' ? people.filter(p => state.filters.has(p.id)).map(p => ({ date: state.date, calendar: p.id, name: p.name })) : (state.mode === 'rolling' ? rollingDates() : week(state.date)).map(date => ({ date }));
 function timeGrid() {
-  return `<div class="calendar-time-layout" tabindex="0" role="region" aria-label="Kalender · zum Scrollen wischen">${timedGrid()}</div>`;
+  return `<div class="calendar-time-layout" tabindex="0" role="region" aria-label="Kalender · zum Scrollen wischen">${timedGrid()}${preferences().hourHeight === 'dynamic' ? '<div class="calendar-scroll-tail" aria-hidden="true"></div>' : ''}</div>`;
 }
 function timedGrid() {
   const columns = calendarColumns();
   if (!columns.length) return '<div class="empty-state">Alle Kalender sind ausgeblendet. Einen Kalender in der Legende aktivieren.</div>';
   const { from, to } = gridHours(), hours = to - from;
-  const allDay = columns.some(c => events(c.date, c.calendar).some(e => e.allDay)), height = preferences().hourHeight;
+  const allDay = columns.some(c => events(c.date, c.calendar).some(e => e.allDay)), {hourHeight:height, dynamicHourHeightMax:maxHeight} = preferences();
+  const dynamic = height === 'dynamic';
   const key = `${state.mode}/${columns[0].date}`;
-  return `<div class="time-grid ${state.mode === 'day' ? 'day' : 'week'} ${height ? 'fixed-hours' : ''} ${allDay ? 'has-all-day' : ''}" data-scroll-key="${key}" data-hours="${hours}" style="--columns:${columns.length};--hours:${hours};--hour-height:${height}px"><div class="time-head">Uhrzeit</div>${columns.map(c => `<button class="day-head ${weekendClass(c.date)} ${c.date === today() ? 'is-today' : ''} ${c.calendar || ''}" data-action="day" data-id="${c.date}" aria-label="${esc(c.name || label(c.date, { weekday: 'long' }))}, ${label(c.date, { day: 'numeric', month: 'long' })}"><span>${c.name || label(c.date, { weekday: 'short' }).replace('.', '')}</span><strong>${label(c.date, { day: '2-digit' })}</strong>${!c.calendar||c.calendar==='family'?wasteCalendarBadges(c.date):''}${c.date === today() ? '<i>Heute</i>' : ''}</button>`).join('')}${allDay ? `<div class="all-day-label">Ganztägig</div>${columns.map(c => `<div class="all-day-cell ${weekendClass(c.date)} ${c.date === today() ? 'is-today' : ''}">${events(c.date, c.calendar).filter(e => e.allDay).map(e => `<button class="all-day-event ${e.calendar}" data-action="event" data-id="${esc(e.id)}">${esc(e.title)}</button>`).join('')}</div>`).join('')}` : ''}<div class="time-axis">${Array.from({ length: hours }, (_, i) => `<time style="top:${i / hours * 100}%">${String(i + from).padStart(2, '0')}:00</time>`).join('')}</div>${columns.map(c => `<div class="day-column ${weekendClass(c.date)} ${c.date === today() ? 'is-today' : ''}" data-date="${c.date}" data-calendar="${c.calendar || 'family'}">${layoutEvents(events(c.date, c.calendar))}${nowLine(c.date)}</div>`).join('')}</div>`;
+  return `<div class="time-grid ${state.mode === 'day' ? 'day' : 'week'} ${dynamic ? 'dynamic-hours fixed-hours' : height ? 'fixed-hours' : ''} ${allDay ? 'has-all-day' : ''}" data-scroll-key="${key}" data-hours="${hours}" data-from="${from}" data-to="${to}" data-max-height="${maxHeight}" style="--columns:${columns.length};--hours:${hours};--hour-height:${dynamic ? 0 : height}px"><div class="time-head">Uhrzeit</div>${columns.map(c => `<button class="day-head ${weekendClass(c.date)} ${c.date === today() ? 'is-today' : ''} ${c.calendar || ''}" data-action="day" data-id="${c.date}" aria-label="${esc(c.name || label(c.date, { weekday: 'long' }))}, ${label(c.date, { day: 'numeric', month: 'long' })}"><span>${c.name || label(c.date, { weekday: 'short' }).replace('.', '')}</span><strong>${label(c.date, { day: '2-digit' })}</strong>${!c.calendar||c.calendar==='family'?wasteCalendarBadges(c.date):''}${c.date === today() ? '<i>Heute</i>' : ''}</button>`).join('')}${allDay ? `<div class="all-day-label">Ganztägig</div>${columns.map(c => `<div class="all-day-cell ${weekendClass(c.date)} ${c.date === today() ? 'is-today' : ''}">${events(c.date, c.calendar).filter(e => e.allDay).map(e => `<button class="all-day-event ${e.calendar}" data-action="event" data-id="${esc(e.id)}">${esc(e.title)}</button>`).join('')}</div>`).join('')}` : ''}<div class="time-axis">${Array.from({ length: hours }, (_, i) => `<time style="top:${i / hours * 100}%">${String(i + from).padStart(2, '0')}:00</time>`).join('')}</div>${columns.map(c => `<div class="day-column ${weekendClass(c.date)} ${c.date === today() ? 'is-today' : ''}" data-date="${c.date}" data-calendar="${c.calendar || 'family'}">${layoutEvents(events(c.date, c.calendar))}${nowLine(c.date)}</div>`).join('')}</div>`;
 }
 function gridHours() { const hour = Math.floor(mins(timeNow()) / 60), [from, to] = visibleRange(), visible = allEvents().filter(e => !e.allDay && e.date >= from && e.date < to); return { from: Math.min(7, hour, ...visible.map(e => Math.floor(mins(e.time) / 60))), to: Math.max(21, hour + 1, ...visible.map(e => Math.ceil(mins(e.end) / 60))) }; }
 function layoutEvents(items) {
@@ -113,9 +115,10 @@ function render() {
   $('#app').innerHTML = `<div class="app-shell kompakt">${navigation()}<main class="main">${header()}<div class="workspace">${calendar()}${notes()}</div></main></div>`;
   $('#calendar .calendar-paging').insertAdjacentHTML('beforebegin', `<div class="calendar-source-controls">${sourceControl()}</div>`);
   if (calendarFeed.state.error) $('#calendar .calendar-toolbar').insertAdjacentHTML('afterend', `<div class="calendar-sync-error" role="status">${esc(calendarFeed.state.error)} Verbindung unter Einstellungen → Kalender prüfen.</div>`);
+  const dynamicLayout = sizeDynamicCalendar();
   if (scroll && scroll.key === $('.time-grid')?.dataset.scrollKey) {
     const next = $('.calendar-time-layout');
-    next.scrollTop = scroll.hours * ($('.day-column').getBoundingClientRect().height / Number($('.time-grid').dataset.hours));
+    next.scrollTop = scroll.hours * (dynamicLayout?.hourHeight ?? ($('.day-column').getBoundingClientRect().height / Number($('.time-grid').dataset.hours)));
     next.scrollLeft = scroll.left;
   }
   watchCalendarScroll(!scroll || scroll.key !== $('.time-grid')?.dataset.scrollKey);
@@ -140,10 +143,10 @@ document.addEventListener('click', event => {
   if (a === 'day') { state.date = id; state.mode = 'day'; render(); }
   if (a === 'filter') { state.filters.has(id) ? state.filters.delete(id) : state.filters.add(id); render(); }
   if (a === 'calendar') $('#calendar').focus();
-  if (a === 'notes') location.href = './notizen.html';
+  if (a === 'notes') navigateApp('./notizen.html');
   if (a === 'event' || a === 'add-event') eventEditor(a === 'event' ? id : '');
   if (a === 'icloud-refresh') calendarFeed.load(...visibleRange(), true);
-  if (a === 'tasks' || a === 'shopping') location.href = a === 'tasks' ? './aufgaben.html' : './einkauf.html';
+  if (a === 'tasks' || a === 'shopping') navigateApp(a === 'tasks' ? './aufgaben.html' : './einkauf.html');
   if (a === 'settings') settings();
   if (a === 'weather' || a === 'weather-radar') openWeatherDialog({ radar: a === 'weather-radar' });
   if (a === 'weather-refresh') weatherFeed.load(data().settings.location, { force: true });
@@ -163,9 +166,11 @@ weatherFeed.subscribe(() => {
 });
 initWeather(() => data().settings.location);
 window.addEventListener('family-rewards', render);
-window.addEventListener('pagehide', () => {
+function rememberCalendarView() {
   const grid = $('.time-grid'), column = $('.day-column'), scroller = $('.calendar-time-layout');
   rememberCalendar(grid && column && scroller ? { key: grid.dataset.scrollKey, left: scroller.scrollLeft, hours: scroller.scrollTop / (column.getBoundingClientRect().height / Number(grid.dataset.hours)) } : null);
-});
+}
+window.addEventListener('pagehide',rememberCalendarView);
+window.addEventListener('dashboard-before-navigate',rememberCalendarView);
 let lastWindow = JSON.stringify(gridHours());
 setInterval(() => { const current = JSON.stringify(gridHours()); if ((lastWindow !== current || renderedDay !== today()) && !document.querySelector('dialog[open]')) { lastWindow = current; render(); } document.querySelectorAll('[data-dashboard-task]').forEach(el => { const t = data().tasks.find(t => t.id === el.dataset.dashboardTask); if (t) { el.className = 'dashboard-task task-' + taskState(t); el.querySelector('small').textContent = taskPeople(t) + ' · ' + countdown(t); } }); document.querySelectorAll('[data-clock]').forEach(el => el.textContent = timeNow()); document.querySelectorAll('.now-line').forEach(el => el.remove()); document.querySelectorAll('.day-column').forEach(el => el.insertAdjacentHTML('beforeend', nowLine(el.dataset.date))); followCalendarNow(); }, 15000);

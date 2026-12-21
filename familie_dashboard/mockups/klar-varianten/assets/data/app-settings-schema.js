@@ -34,7 +34,7 @@ function plan(value) {
   return {school:text(value.school,100,true),className:text(value.className,20,true),periods,lessons,manualConfigured:true};
 }
 
-export const sharedSettingKeys = ['homeUrl','location','idle','dim','nightDarkness','nightSurface','nightGray','hourHeight','rollingDays','allowCalendarWrites','calendarColors','householdColors','transit','timetableSubjects','subjectColors','webuntisNotice'];
+export const sharedSettingKeys = ['homeUrl','location','idle','dim','nightDarkness','nightSurface','nightGray','hourHeight','dynamicHourHeightMax','rollingDays','allowCalendarWrites','calendarColors','householdColors','transit','timetableSubjects','subjectColors','webuntisNotice'];
 const preferenceChoices = {schoolStyle:['atelier','heft','kontrast'],taskView:['board','people','timeline'],shoppingView:['categories','lists','market']};
 function colors(value, ids) {
   fields(value, ids);
@@ -54,10 +54,11 @@ export function validateAppSettings(value) {
       if (!['http:','https:'].includes(url.protocol) || url.username || url.password) throw invalid();
     }
   }
-  for (const [key,max] of [['idle',15],['dim',60],['nightDarkness',100],['nightGray',100],['hourHeight',128],['rollingDays',14]]) {
+  for (const [key,max] of [['idle',15],['dim',60],['nightDarkness',100],['nightGray',100],['hourHeight',128],['dynamicHourHeightMax',72],['rollingDays',14]]) {
     if (!Object.hasOwn(value,key)) continue;
+    if (key === 'hourHeight' && value[key] === 'dynamic') { result[key] = 'dynamic'; continue; }
     const n = integer(value[key],max);
-    if (key === 'idle' && ![0,1,3,5,15].includes(n) || key === 'dim' && (n < 15 || n % 5) || key === 'hourHeight' && n !== 0 && n < 32 || key === 'rollingDays' && n < 2) throw invalid();
+    if (key === 'idle' && ![0,1,3,5,15].includes(n) || key === 'dim' && (n < 15 || n % 5) || key === 'hourHeight' && n !== 0 && n < 32 || key === 'dynamicHourHeightMax' && n < 32 || key === 'rollingDays' && n < 2) throw invalid();
     result[key] = n;
   }
   if (Object.hasOwn(value,'nightSurface')) {
