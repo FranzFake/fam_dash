@@ -10,7 +10,17 @@ Updates werden über den Home-Assistant-Store installiert. Die App dabei install
 
 ## Direkt im Browser oder in Fully Kiosk öffnen
 
-In der **Add-on-Konfiguration** ein eigenes `direct_access_password` mit mindestens acht Zeichen hinterlegen und die App neu starten. Unter **Netzwerk** ist Port **8098** vorgesehen. Danach im Heimnetz `http://homeassistant.local:8098/` öffnen; alternativ die IP-Adresse des Home-Assistant-Geräts mit `:8098` verwenden. Den Port nur im Heimnetz verwenden und keine Internet-Portfreigabe dafür anlegen.
+1. In **Home Assistant → Einstellungen → Apps (früher Add-ons) → Familien-Dashboard → Konfiguration** den Abschnitt **Optionen** öffnen.
+2. Im Feld **Zugangskennwort für den Direktzugriff** (`direct_access_password`) ein eigenes Kennwort mit mindestens acht Zeichen eintragen. Falls das Feld fehlt, die ungenutzten optionalen Konfigurationsoptionen einblenden.
+3. **Speichern** und die App **Familien-Dashboard** neu starten.
+
+Alternativ unter **Optionen → ⋮ → In YAML bearbeiten** die folgende Zeile ergänzen und den Platzhalter durch das eigene Kennwort ersetzen. Steht dort nur `{}`, diesen Eintrag ersetzen. Vorhandene Optionen beibehalten. Anschließend speichern und die App neu starten.
+
+```yaml
+direct_access_password: "EIGENES_KENNWORT"
+```
+
+Unter **Netzwerk** ist Port **8098** vorgesehen. Danach im Heimnetz `http://homeassistant.local:8098/` öffnen; alternativ die IP-Adresse des Home-Assistant-Geräts mit `:8098` verwenden. Den Port nur im Heimnetz verwenden und keine Internet-Portfreigabe dafür anlegen.
 
 Beim ersten Aufruf das Zugangskennwort eingeben. Der Browser merkt sich die Anmeldung für 90 Tage, auch nach App- oder Home-Assistant-Neustarts. Ein geändertes Kennwort macht bestehende Anmeldungen ungültig. In Fully Kiosk diese direkte Adresse als **Start URL** eintragen. Kalender, Einstellungen und Sperrstatus sind dieselben wie beim Aufruf über Home Assistant. Die eigene Display-PIN gilt weiterhin für **Deaktivieren**.
 

@@ -11,31 +11,32 @@ test('Dynamic morning fits the entire day without scroll; noon expands with one 
   const morning = layout(7);
   near(morning.hourHeight,600 / 14);
   assert.equal(morning.scrollTop,0);
-  near(morning.hourHeight * 14 + morning.trailingHeight,600);
+  near(morning.hourHeight * 14,600);
   assert.deepEqual(layout(8),morning);
   const noon = layout(12);
   assert.equal(noon.hourHeight,60);
   assert.equal(noon.scrollTop,240);
   near((12 - 7) * noon.hourHeight - noon.scrollTop,noon.hourHeight);
-  assert.equal(noon.trailingHeight,0);
 });
 
-test('Dynamic height grows continuously, respects the selected cap and retains the 1 h margin even late at night', () => {
+test('Dynamic height respects the selected cap and scrolling stops at the bottom of the day', () => {
   for (const maximum of [32,48,64,72,128]) {
-    let previous = 0;
+    let previousHeight = 0, previousScroll = 0;
     for (let minute = 7 * 60; minute < 24 * 60; minute++) {
-      const now = minute / 60, to = Math.max(21,Math.floor(now) + 1);
-      const result = layout(now,{to,maxHeight:maximum});
+      const now = minute / 60;
+      const result = layout(now,{to:24,maxHeight:maximum});
       assert.ok(result.hourHeight <= Math.min(72,maximum));
-      // The default range extends at night, which can reduce the height if not capped yet.
-      if (now < 21) assert.ok(result.hourHeight >= previous);
-      previous = result.hourHeight;
-      if (now >= 8) near((now - 7) * result.hourHeight - result.scrollTop,result.hourHeight);
-      assert.ok(result.hourHeight * (to - 7) + result.trailingHeight - result.scrollTop >= 599.98);
+      assert.ok(result.hourHeight >= previousHeight);
+      assert.ok(result.scrollTop >= previousScroll);
+      assert.ok(result.scrollTop <= Math.max(0,17 * result.hourHeight - 600));
+      previousHeight = result.hourHeight;
+      previousScroll = result.scrollTop;
     }
   }
   assert.equal(layout(18,{maxHeight:48}).hourHeight,48);
-  assert.ok(layout(20).trailingHeight > 0);
+  const evening = layout(22,{to:24});
+  assert.equal(evening.scrollTop,17 * 72 - 600);
+  assert.deepEqual(layout(23,{to:24}),evening);
 });
 
 test('Other dates fit all hours, all-day rows/resizing change the available area, and early/late events stay reachable', () => {

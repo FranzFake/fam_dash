@@ -5,3 +5,6 @@ configuration:
   google_tiles_key:
     name: Separater Schlüssel für Map Tiles API (optional)
     description: Nur ausfüllen, wenn für die Karten ein anderer Schlüssel verwendet wird. Sonst gilt der Google-API-Schlüssel oben.
+  direct_access_password:
+    name: Zugangskennwort für den Direktzugriff
+    description: Für den Browserzugriff über Port 8098 mindestens acht Zeichen eingeben. Leer lassen, um den Direktzugriff im Browser zu deaktivieren. Nach dem Speichern die App neu starten.

@@ -1,4 +1,5 @@
 import { dynamicCalendarLayout } from './data/calendar-layout.js';
+import { mins, timeNow } from './dates.js';
 
 // Keep as much of the remaining day visible as possible below the current time.
 // Touch/wheel review temporarily pauses following so earlier appointments remain readable.
@@ -11,14 +12,19 @@ export function sizeDynamicCalendar(scroller = document.querySelector('.calendar
   const header = grid.querySelector('.day-head').getBoundingClientRect().height;
   const allDay = grid.querySelector('.all-day-cell')?.getBoundingClientRect().height || 0;
   const margin = parseFloat(getComputedStyle(column).marginBottom) || 0;
-  const now = new Date();
-  const layout = dynamicCalendarLayout({from:Number(grid.dataset.from),to:Number(grid.dataset.to),now:now.getHours() + now.getMinutes() / 60 + now.getSeconds() / 3600,viewportHeight:scroller.clientHeight - header - allDay - margin,maxHeight:Number(grid.dataset.maxHeight),followToday:!!grid.querySelector('.now-line')});
+  const from = Number(grid.dataset.from), to = Number(grid.dataset.to);
+  const layout = dynamicCalendarLayout({
+    from, to,
+    now: mins(timeNow()) / 60,
+    viewportHeight: scroller.clientHeight - header - allDay - margin,
+    maxHeight: Number(grid.dataset.maxHeight),
+    followToday: !!grid.querySelector('.now-line')
+  });
   if (!layout) return null;
   grid.style.setProperty('--hour-height', layout.hourHeight + 'px');
-  const rowHeight = (Number(grid.dataset.to) - Number(grid.dataset.from)) * layout.hourHeight + margin;
+  const rowHeight = (to - from) * layout.hourHeight + margin;
   grid.style.gridTemplateRows = `${header}px ${grid.classList.contains('has-all-day') ? allDay + 'px ' : ''}${rowHeight}px`;
   grid.style.height = (header + allDay + rowHeight) + 'px';
-  scroller.querySelector('.calendar-scroll-tail').style.height = layout.trailingHeight + 'px';
   return layout;
 }
 export function followCalendarNow(force = false) {

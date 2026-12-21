@@ -1,5 +1,10 @@
 # Änderungen
 
+## 1.2.1
+
+- Der Kalender stoppt im dynamischen Scrollmodus, sobald das Tagesende sichtbar ist. Danach bewegt sich nur die rote Uhrzeitlinie weiter.
+- Das Zugangskennwort für Port 8098 hat eine deutsche Beschriftung in der App-Konfiguration. Die Meldung beim Direktaufruf erklärt, wo das Kennwort hinterlegt wird.
+
 ## 1.2.0
 
 - Direkter Browserzugriff über Port 8098 mit eigenem Zugangskennwort und dauerhaft gespeicherter Geräteanmeldung; Home-Assistant-Ingress bleibt verfügbar.

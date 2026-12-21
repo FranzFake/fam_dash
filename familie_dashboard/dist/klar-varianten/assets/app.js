@@ -64,7 +64,7 @@ function weekNumber(d) { const x = dateObj(d); x.setUTCDate(x.getUTCDate() + 4 -
 const weekendClass = date => [0, 6].includes(dateObj(date).getUTCDay()) ? 'is-weekend' : '';
 const calendarColumns = () => state.mode === 'day' ? people.filter(p => state.filters.has(p.id)).map(p => ({ date: state.date, calendar: p.id, name: p.name })) : (state.mode === 'rolling' ? rollingDates() : week(state.date)).map(date => ({ date }));
 function timeGrid() {
-  return `<div class="calendar-time-layout" tabindex="0" role="region" aria-label="Kalender · zum Scrollen wischen">${timedGrid()}${preferences().hourHeight === 'dynamic' ? '<div class="calendar-scroll-tail" aria-hidden="true"></div>' : ''}</div>`;
+  return `<div class="calendar-time-layout" tabindex="0" role="region" aria-label="Kalender · zum Scrollen wischen">${timedGrid()}</div>`;
 }
 function timedGrid() {
   const columns = calendarColumns();
@@ -75,7 +75,17 @@ function timedGrid() {
   const key = `${state.mode}/${columns[0].date}`;
   return `<div class="time-grid ${state.mode === 'day' ? 'day' : 'week'} ${dynamic ? 'dynamic-hours fixed-hours' : height ? 'fixed-hours' : ''} ${allDay ? 'has-all-day' : ''}" data-scroll-key="${key}" data-hours="${hours}" data-from="${from}" data-to="${to}" data-max-height="${maxHeight}" style="--columns:${columns.length};--hours:${hours};--hour-height:${dynamic ? 0 : height}px"><div class="time-head">Uhrzeit</div>${columns.map(c => `<button class="day-head ${weekendClass(c.date)} ${c.date === today() ? 'is-today' : ''} ${c.calendar || ''}" data-action="day" data-id="${c.date}" aria-label="${esc(c.name || label(c.date, { weekday: 'long' }))}, ${label(c.date, { day: 'numeric', month: 'long' })}"><span>${c.name || label(c.date, { weekday: 'short' }).replace('.', '')}</span><strong>${label(c.date, { day: '2-digit' })}</strong>${!c.calendar||c.calendar==='family'?wasteCalendarBadges(c.date):''}${c.date === today() ? '<i>Heute</i>' : ''}</button>`).join('')}${allDay ? `<div class="all-day-label">Ganztägig</div>${columns.map(c => `<div class="all-day-cell ${weekendClass(c.date)} ${c.date === today() ? 'is-today' : ''}">${events(c.date, c.calendar).filter(e => e.allDay).map(e => `<button class="all-day-event ${e.calendar}" data-action="event" data-id="${esc(e.id)}">${esc(e.title)}</button>`).join('')}</div>`).join('')}` : ''}<div class="time-axis">${Array.from({ length: hours }, (_, i) => `<time style="top:${i / hours * 100}%">${String(i + from).padStart(2, '0')}:00</time>`).join('')}</div>${columns.map(c => `<div class="day-column ${weekendClass(c.date)} ${c.date === today() ? 'is-today' : ''}" data-date="${c.date}" data-calendar="${c.calendar || 'family'}">${layoutEvents(events(c.date, c.calendar))}${nowLine(c.date)}</div>`).join('')}</div>`;
 }
-function gridHours() { const hour = Math.floor(mins(timeNow()) / 60), [from, to] = visibleRange(), visible = allEvents().filter(e => !e.allDay && e.date >= from && e.date < to); return { from: Math.min(7, hour, ...visible.map(e => Math.floor(mins(e.time) / 60))), to: Math.max(21, hour + 1, ...visible.map(e => Math.ceil(mins(e.end) / 60))) }; }
+function gridHours() {
+  const hour = Math.floor(mins(timeNow()) / 60);
+  const [from, to] = visibleRange();
+  const visible = allEvents().filter(e => !e.allDay && e.date >= from && e.date < to);
+  const currentDate = today();
+  const followsToday = preferences().hourHeight === 'dynamic' && currentDate >= from && currentDate < to;
+  return {
+    from: Math.min(7, hour, ...visible.map(e => Math.floor(mins(e.time) / 60))),
+    to: Math.max(followsToday ? 24 : 21, hour + 1, ...visible.map(e => Math.ceil(mins(e.end) / 60)))
+  };
+}
 function layoutEvents(items) {
   items = items.filter(e => !e.allDay);
   const { from, to } = gridHours(), startMinutes = from * 60, span = (to - from) * 60;

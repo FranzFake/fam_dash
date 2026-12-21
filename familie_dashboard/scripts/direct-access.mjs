@@ -35,7 +35,12 @@ export function createDirectAccess({password = '',connectionStore,now = Date.now
     res.setHeader('Content-Security-Policy',"frame-ancestors 'self'");
     const reply = (status,text,type='text/plain; charset=utf-8') => {res.writeHead(status,{'Content-Type':type});res.end(req.method === 'HEAD' ? undefined : text);return true;};
     const redirect = target => {res.writeHead(303,{Location:target});res.end();return true;};
-    if (password.length < 8) return reply(503,'Direktzugriff zuerst in der Add-on-Konfiguration mit einem Zugangskennwort von mindestens acht Zeichen einrichten.');
+    if (password.length < 8) return reply(503, [
+      'Direktzugriff in Home Assistant einrichten:',
+      '1. Einstellungen → Apps (früher Add-ons) → Familien-Dashboard → Konfiguration → Optionen öffnen.',
+      '2. „Zugangskennwort für den Direktzugriff“ (direct_access_password) mit mindestens acht Zeichen festlegen. Falls das Feld fehlt, die ungenutzten optionalen Optionen einblenden.',
+      '3. Speichern, die App Familien-Dashboard neu starten und diese Seite neu laden.'
+    ].join('\n'));
     const browserNavigation = ['GET','HEAD'].includes(req.method) && req.headers['sec-fetch-mode'] === 'navigate' && req.headers['sec-fetch-dest'] === 'document' && !req.url.startsWith('/local/familie/api/');
     if (['cross-site','same-site'].includes(req.headers['sec-fetch-site']) && !browserNavigation) return reply(403,'Bitte das Dashboard direkt öffnen.');
     try {

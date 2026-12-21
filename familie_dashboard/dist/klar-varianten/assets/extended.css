@@ -90,7 +90,6 @@ dialog:has([data-weather-radar]) { width:min(960px,calc(100vw - 32px)); }
 .calendar-time-layout>.time-grid.has-all-day { grid-template-rows:59px auto var(--time-row,minmax(0,1fr)); }
 .calendar-time-layout>.time-grid.fixed-hours { height:auto; --time-row:calc(var(--hours) * var(--hour-height) + 16px); align-content:start; }
 .calendar-time-layout>.time-grid.dynamic-hours.fixed-hours { min-height:0; }
-.calendar-scroll-tail { pointer-events:none; }
 .time-grid>.time-head,.time-grid>.day-head { position:sticky; top:0; z-index:12; background:var(--panel); }
 .time-grid>.day-head.is-today { background:var(--soft); }
 :root { --weekend-bg:color-mix(in srgb,#f2f3f5 45%,var(--panel)); }
