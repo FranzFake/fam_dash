@@ -64,8 +64,9 @@ export function normalizeTimetable(raw, metadata, days, school, className = '') 
   return { school, className: className || classes || 'Persönlicher Plan', periods, lessons, hasParallelLessons: lessons.some(row => row.some(l => l.parallel)) };
 }
 const timeMinutes = t => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
-export function createWebUntisApi({ fetchImpl = globalThis.fetch, connectionStore = null, now = Date.now } = {}) {
+export function createWebUntisApi({ fetchImpl = globalThis.fetch, connectionStore = null, authorizeSettings, now = Date.now } = {}) {
   const sessions = new Map(); let requestId = 1;
+  const reconnectErrors = new Map();
   let changing = false, changes = Promise.resolve();
   const json = (res, status, value) => {
     const body = JSON.stringify(value);
@@ -115,9 +116,14 @@ export function createWebUntisApi({ fetchImpl = globalThis.fetch, connectionStor
   const reconnect = Object.fromEntries([...CHILDREN].map(child => [child, createAutoReconnect({ now,
     saved: () => connectionStore?.get('webuntis:' + child), connected: () => sessions.has(child) || changing,
     restore: async current => {
-      const session = await authenticate(connectionStore.get('webuntis:' + child));
-      if (current()) sessions.set(child, session);
-      else await rpc(session, 'logout').catch(() => {});
+      try {
+        const session = await authenticate(connectionStore.get('webuntis:' + child));
+        if (current()) { sessions.set(child, session); reconnectErrors.delete(child); }
+        else await rpc(session, 'logout').catch(() => {});
+      } catch (error) {
+        if (current()) reconnectErrors.set(child, error instanceof ApiError ? error.message : 'Die gespeicherte Anmeldung konnte nicht geladen werden.');
+        throw error;
+      }
     }
   })]));
   async function loadTimetable(child, date, refresh = false, retried = false) {
@@ -146,11 +152,18 @@ export function createWebUntisApi({ fetchImpl = globalThis.fetch, connectionStor
     try { return await account.inFlight.get(days[0]); }
     catch (error) {
       if (error.status === 401 && connectionStore && !retried) return loadTimetable(child,date,refresh,true);
-      if (retried && error.status === 401) reconnect[child].failed(error);
+      if (retried && error.status === 401) {
+        reconnectErrors.set(child, 'WebUntis hat die Sitzung erneut abgelehnt. Bitte neu anmelden.');
+        reconnect[child].failed(error);
+      }
       throw error;
     }
   }
   const monitor = createWebUntisMonitor({connectionStore,load:loadTimetable,now});
+  function checkSettings(req) {
+    try { authorizeSettings?.(req); }
+    catch { throw Object.assign(new ApiError('Bitte die Einstellungen erneut mit PIN entsperren.', 401), { settingsSessionExpired: true }); }
+  }
   async function handle(req, res, url) {
     if (!url.pathname.startsWith(PREFIX + '/')) return false;
     // The bridge is bound to loopback; same-origin writes prevent cross-site login attempts.
@@ -170,7 +183,13 @@ export function createWebUntisApi({ fetchImpl = globalThis.fetch, connectionStor
       }
       if (req.method === 'GET' && route === '/status') {
         Object.values(reconnect).forEach(r => { void r.ensure(); });
-        json(res, 200, { available: true, apiVersion: 2, persistenceAvailable: !!connectionStore, accounts: Object.fromEntries(['oskar', 'karl'].map(child => { const s = sessions.get(child); return [child, { ...reconnect[child].state(), ...(s ? { connected: true, scope: 'student', school: s.school, host: s.host, lastSync: s.lastSync || null } : { connected: false }) }]; })) }); return true;
+        const accounts = Object.fromEntries([...CHILDREN].map(child => {
+          const session = sessions.get(child), state = reconnect[child].state();
+          return [child, { ...state, ...(session
+            ? { connected: true, scope: 'student', school: session.school, host: session.host, lastSync: session.lastSync || null }
+            : { connected: false, ...(state.saved && reconnectErrors.has(child) ? { lastError: reconnectErrors.get(child) } : {}) }) }];
+        }));
+        json(res, 200, { available: true, apiVersion: 2, persistenceAvailable: !!connectionStore, accounts }); return true;
       }
       if (req.method === 'POST' && route === '/connect') {
         const input = await body(req); if (!CHILDREN.has(input.child)) throw new ApiError('Unbekanntes Kind.');
@@ -178,15 +197,24 @@ export function createWebUntisApi({ fetchImpl = globalThis.fetch, connectionStor
         if (typeof input.school !== 'string' || !input.school.trim() || input.school.length > 120 || typeof input.username !== 'string' || !input.username.trim() || typeof input.password !== 'string' || !input.password || input.password.length > 1000) throw new ApiError('Schule, Benutzername und Passwort werden benötigt.');
         const saved = { host, school: input.school.trim(), username: input.username.trim(), password: input.password };
         const account = await authenticate(saved);
-        try { await monitor.reset(input.child); await connectionStore?.set('webuntis:' + input.child, saved); }
+        try { checkSettings(req); await monitor.reset(input.child); await connectionStore?.set('webuntis:' + input.child, saved); }
         catch (error) { await rpc(account, 'logout').catch(() => {}); throw error; }
         input.password = '';
         const previous = sessions.get(input.child); if (previous) rpc(previous, 'logout').catch(() => {});
         sessions.set(input.child, account);
+        reconnectErrors.delete(input.child);
         json(res, 200, { connected: true, scope: 'student', child: input.child, school: account.school }); return true;
       }
       if (req.method === 'POST' && route === '/disconnect') {
-        const input = await body(req); if (!CHILDREN.has(input.child)) throw new ApiError('Unbekanntes Kind.'); await connectionStore?.delete('webuntis:' + input.child); const account = sessions.get(input.child); sessions.delete(input.child); await monitor.reset(input.child); if (account) await rpc(account, 'logout').catch(() => {}); json(res, 200, { connected: false }); return true;
+        const input = await body(req); if (!CHILDREN.has(input.child)) throw new ApiError('Unbekanntes Kind.');
+        checkSettings(req);
+        await connectionStore?.delete('webuntis:' + input.child);
+        const account = sessions.get(input.child);
+        sessions.delete(input.child);
+        reconnectErrors.delete(input.child);
+        if (account) void rpc(account, 'logout').catch(() => {});
+        await monitor.reset(input.child);
+        json(res, 200, { connected: false }); return true;
       }
       if (req.method === 'GET' && route === '/timetable') {
         const child = url.searchParams.get('child'), date = url.searchParams.get('date'); if (!CHILDREN.has(child) || !validDate(date)) throw new ApiError('Kind oder Datum ist ungültig.');
@@ -195,14 +223,19 @@ export function createWebUntisApi({ fetchImpl = globalThis.fetch, connectionStor
       }
       json(res, 404, { error: 'Endpunkt nicht gefunden.' });
     } catch (error) {
-      json(res, error instanceof ApiError || error.status === 409 ? error.status : 500, { error: error instanceof ApiError || error.status === 409 ? error.message : 'Verbindung konnte nicht hergestellt werden.' });
+      json(res, error instanceof ApiError || error.status === 409 ? error.status : 500, { error: error instanceof ApiError || error.status === 409 ? error.message : 'Verbindung konnte nicht hergestellt werden.', ...(error.settingsSessionExpired ? { settingsSessionExpired: true } : {}) });
     }
     return true;
   }
   const api = (req, res, url) => {
     if (req.method !== 'POST' || !['/connect', '/disconnect'].some(route => url.pathname === PREFIX + route)) return handle(req, res, url);
     if (!/^(127\.0\.0\.1|localhost)(:\d+)?$/.test(req.headers.host || '') || req.headers.origin !== 'http://' + req.headers.host) return handle(req, res, url);
-    const task = changes.then(async () => { changing = true; Object.values(reconnect).forEach(r => r.reset()); try { return await handle(req, res, url); } finally { changing = false; } });
+    const task = changes.then(async () => {
+      try { checkSettings(req); }
+      catch (error) { json(res, error.status, { error: error.message, settingsSessionExpired: true }); return true; }
+      changing = true; Object.values(reconnect).forEach(r => r.reset());
+      try { return await handle(req, res, url); } finally { changing = false; }
+    });
     changes = task.catch(() => {}); return task;
   };
   api.reconnect = async () => { await Promise.all(Object.values(reconnect).map(r => r.ensure())); await monitor.tick(); };

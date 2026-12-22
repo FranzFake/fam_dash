@@ -13,6 +13,9 @@
 }
 .calendar-subscription-list div { min-width:0; overflow-wrap:anywhere; }
 .calendar-subscription-list small { display:block; margin-top:3px; color:var(--muted); }
+.subscription-actions { display:flex; flex-wrap:wrap; justify-content:flex-end; align-items:center; gap:6px; }
+.subscription-color { display:inline-flex; align-items:center; gap:6px; font-size:12px; }
+.subscription-color input[type=color] { width:44px; height:44px; padding:4px; border:1px solid var(--line); border-radius:8px; background:var(--panel); cursor:pointer; }
 #calendar-subscriptions details { margin:12px 0; }
 #calendar-subscriptions summary { cursor:pointer; }
 #calendar-subscriptions .field { margin-top:12px; }
@@ -28,7 +31,8 @@
 .settings-switch input:checked+i{background:var(--accent)}.settings-switch input:checked+i:after{transform:translateX(18px)}
 .settings-switch input:focus-visible+i{outline:3px solid var(--accent);outline-offset:4px}
 .settings-access-state{font-size:12px;background:var(--soft);color:var(--muted);padding:7px 12px;border-radius:20px}
-.settings-webuntis-actions{margin-bottom:18px;display:flex}.settings-webuntis-actions button{display:flex;align-items:center;gap:8px;min-height:48px}
+#webuntis-settings [data-action="webuntis-manage"]{display:inline-flex;align-items:center;gap:8px;min-height:44px;margin-top:8px}
+[data-webuntis-confirm]{margin-top:12px;padding:12px;border:1px solid var(--line);border-radius:10px}
 .settings-note-list{display:grid;gap:14px;margin-top:18px}.settings-note-row{display:grid;gap:12px;border-top:1px solid var(--line);padding-top:16px}
 .settings-note-important{display:flex;align-items:center;gap:10px;font-size:14px;min-height:44px}.settings-note-important input{width:20px;height:20px;accent-color:var(--accent)}
 .settings-page-link{display:inline-flex;align-items:center;gap:8px;color:var(--accent);font-size:14px;min-height:48px;margin-top:16px}

@@ -1,5 +1,6 @@
 // The browser only talks to the local/HA bridge. Credentials never enter localStorage.
 import { apiPath } from './api-path.js';
+import { settingsAccess } from './settings-access.js';
 const endpoint = apiPath('webuntis');
 const ingress = endpoint.startsWith('/api/hassio_ingress/');
 const isTransient = status => status === 408 || status === 429 || status >= 500;
@@ -27,6 +28,7 @@ async function request(path, options = {}) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw unexpectedResponse(r);
   if (!r.ok) {
     if (value.directLoginRequired === true || typeof value.error !== 'string') throw unexpectedResponse(r);
+    if (value.settingsSessionExpired === true) window.dispatchEvent(new Event('settings-session-expired'));
     throw Object.assign(Error(value.error || 'WebUntis-Anfrage fehlgeschlagen.'), { status: r.status, retryable: isTransient(r.status) });
   }
   return value;
@@ -35,11 +37,27 @@ async function timedRequest(path, timeout, options = {}) {
   const controller = new AbortController(), timer = setTimeout(() => controller.abort(), timeout);
   try { return await request(path, { ...options, signal: controller.signal }); } finally { clearTimeout(timer); }
 }
+function changeConnection(path, value) {
+  return timedRequest(path, 45000, { method: 'POST', headers: { 'X-Family-Settings-Token': settingsAccess.token }, body: JSON.stringify(value) });
+}
+
+export function webUntisReconnectMessage(account) {
+  if (!account?.saved || account.connected) return '';
+  const reason = account.lastError;
+  if (account.loginRequired) return reason ? `${reason} Bitte erneut anmelden.` : 'Die gespeicherte WebUntis-Anmeldung muss erneuert werden.';
+  if (account.reconnecting) return reason ? `WebUntis wird wieder verbunden. Letzter Fehler: ${reason}` : 'WebUntis wird wieder verbunden …';
+  if (account.retryAt) {
+    const time = new Date(account.retryAt);
+    if (Number.isFinite(time.getTime())) return `${reason || 'WebUntis ist derzeit nicht verbunden.'} Nächster Versuch: ${new Intl.DateTimeFormat('de-DE', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' }).format(time)} Uhr.`;
+  }
+  return reason || 'Die WebUntis-Verbindung wurde noch nicht wiederhergestellt.';
+}
+
 export const webuntis = {
   changes: () => timedRequest('/changes', 10000),
   acknowledgeChanges: id => timedRequest('/changes/ack', 10000, {method:'POST',body:JSON.stringify({id})}),
   status: () => timedRequest('/status', 8000),
-  connect: value => request('/connect', { method: 'POST', body: JSON.stringify(value) }),
-  disconnect: child => request('/disconnect', { method: 'POST', body: JSON.stringify({ child }) }),
+  connect: value => changeConnection('/connect', value),
+  disconnect: child => changeConnection('/disconnect', { child }),
   timetable: (child, date, refresh = false) => timedRequest(`/timetable?child=${encodeURIComponent(child)}&date=${encodeURIComponent(date)}${refresh ? '&refresh=1' : ''}`, 50000)
 };

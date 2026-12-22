@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { Worker } from 'node:worker_threads';
 import { validDate } from './icloud-events.mjs';
 import { downloadCalendar, subscriptionUrl } from './calendar-subscription-download.mjs';
+import { normalizeCalendarColor } from '../mockups/klar-varianten/assets/data/calendar-colors.js';
 
 const prefix = '/local/familie/api/calendar-subscriptions';
 const key = 'calendar-subscriptions';
@@ -15,7 +16,7 @@ const json = (res, status, value) => {
   res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
   res.end(JSON.stringify(value));
 };
-const summary = ({ id, name, checkedAt, error: message }) => ({ id, name, checkedAt, error: message });
+const summary = ({ id, name, color, checkedAt, error: message }) => ({ id, name, color: normalizeCalendarColor(color), checkedAt, error: message });
 
 async function readAction(req) {
   let size = 0;
@@ -156,7 +157,18 @@ export function createCalendarSubscriptionsApi({ connectionStore, authorizeSetti
       authorizeSettings(req);
       if (req.method === 'POST') {
         const input = await readAction(req);
-        if (input.action === 'remove') {
+        if (input.action === 'set-color') {
+          const color = input.color === '' ? '' : normalizeCalendarColor(input.color);
+          if (!color && input.color !== '') throw error('Bitte eine gültige Kalenderfarbe wählen.');
+          await save(records => {
+            authorizeSettings(req);
+            const item = records.find(entry => entry.id === input.id);
+            if (!item) throw error('Dieses Kalender-Abo gibt es nicht mehr.', 404);
+            if (normalizeCalendarColor(item.color) === color) return false;
+            item.color = color;
+            return true;
+          });
+        } else if (input.action === 'remove') {
           await save(records => {
             authorizeSettings(req);
             const index = records.findIndex(item => item.id === input.id);

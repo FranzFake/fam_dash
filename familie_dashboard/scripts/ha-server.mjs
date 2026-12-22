@@ -37,7 +37,7 @@ export async function createHaServer({ root, options = {}, supervisorIp, fetchIm
   const display=createDisplayControlApi({connectionStore,fetchImpl,supervisorToken,authorizeSettings:organizer.authorizeSettings,revokeSettings:organizer.revokeSettings});
   const notifications=createPhotoNotifications({connectionStore,fetchImpl,supervisorToken,authorizeSettings:organizer.authorizeSettings,isLocked:display.isLocked});
   const subscriptions = createCalendarSubscriptionsApi({ connectionStore, authorizeSettings: organizer.authorizeSettings });
-  const handlers = [display, notifications, createAppSettingsApi({ connectionStore }), organizer, subscriptions, createWasteApi({connectionStore,fetchImpl,authorizeSettings:organizer.authorizeSettings,calendar:icloud}), createWebUntisApi({ fetchImpl, connectionStore }), icloud,
+  const handlers = [display, notifications, createAppSettingsApi({ connectionStore }), organizer, subscriptions, createWasteApi({connectionStore,fetchImpl,authorizeSettings:organizer.authorizeSettings,calendar:icloud}), createWebUntisApi({ fetchImpl, connectionStore, authorizeSettings: organizer.authorizeSettings }), icloud,
     createGoogleTilesApi({ fetchImpl, apiKey: keys.google_tiles_key || keys.google_routes_key }),
     createGoogleRoutesApi({ fetchImpl, apiKey: keys.google_routes_key })];
   const directAccess = createDirectAccess({password:keys.direct_access_password,connectionStore});

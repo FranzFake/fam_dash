@@ -10,11 +10,17 @@ Updates werden über den Home-Assistant-Store installiert. Die App dabei install
 
 Für einen eigenen Build das vollständige Add-on mit <code>npm run package:ha</code> bauen. WebUntis und die anderen Verbindungen benötigen den Server im Add-on. Die mit <code>npm run build</code> erzeugten Dateien allein enthalten nur die Oberfläche.
 
+## WebUntis-Zugang verwalten
+
+Die Dashboard-Einstellungen mit der Einstellungs-PIN entsperren und **Stundenpläne → WebUntis-Zugang → WebUntis verwalten** öffnen. Dort lässt sich der Zugang mit **Neu anmelden** ersetzen. **Verbindung trennen** löscht nach Bestätigung die gespeicherte Anmeldung; der manuelle Stundenplan bleibt erhalten. Auf der Stundenplanseite steht bei einer fehlgeschlagenen Wiederverbindung der letzte bekannte Fehler.
+
 ## Kalender abonnieren
 
 Im Familien-Dashboard **Einstellungen → Kalender → Kalender-Abos** öffnen und **Schulferien Berlin abonnieren** wählen. Für weitere Kalender unter **Weiteren ICS-Kalender abonnieren** einen Namen und den öffentlichen HTTPS-Link zur ICS-Datei eingeben. Auch <code>webcal://</code>-Links funktionieren, wenn der Anbieter HTTPS unterstützt.
 
 Die Termine erscheinen schreibgeschützt im Kalender. Die Filter über dem Kalender blenden jedes Abo ein oder aus. Das Add-on lädt die Daten alle sechs Stunden und zeigt bei einem vorübergehenden Fehler den zuletzt geladenen Stand weiter an. Die Abos und ihre Daten gelten für alle Bildschirme.
+
+Unter **Kalender-Abos** lässt sich neben jedem Abo die **Farbe** wählen und mit **Standard** zurücksetzen. Die Farbe gilt für die Termine und den Eintrag in der gemeinsamen Kalenderlegende.
 
 ## Direkt im Browser oder in Fully Kiosk öffnen
 

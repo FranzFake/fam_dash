@@ -1,9 +1,11 @@
 // Application display preferences, independent of iCloud metadata and subject colors.
 export const defaultCalendarColors = Object.freeze({ family: '#237d60', oskar: '#3767cc', karl: '#9250a4' });
+export const defaultSubscriptionColor = '#315fe9';
+export const normalizeCalendarColor = value => typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value) ? value.toLowerCase() : '';
 
 export function calendarColors(value) {
   return Object.fromEntries(Object.entries(defaultCalendarColors).map(([id, fallback]) => [id,
-    typeof value?.[id] === 'string' && /^#[0-9a-f]{6}$/i.test(value[id]) ? value[id].toLowerCase() : fallback
+    normalizeCalendarColor(value?.[id]) || fallback
   ]));
 }
 

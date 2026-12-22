@@ -156,13 +156,16 @@ dialog:has([data-weather-radar]) { width:min(960px,calc(100vw - 32px)); }
 .cloud-event-details p { margin-top:12px; }
 .icloud-time-fields[hidden],.cloud-delete-confirm[hidden] { display:none; }
 @media(max-width:1550px) { .calendar-source>span { display:none; }.calendar-source { width:32px; padding:0; } }
-.calendar-title-group { margin-right:auto; min-width:0; display:flex; align-items:center; gap:18px; flex-wrap:wrap; }
+.calendar-title-group { margin-right:auto; min-width:0; flex:1 1 340px; display:flex; align-items:center; gap:18px; }
 .calendar-title-group h2 { margin:0; white-space:nowrap; }
-.calendar-header-meta { display:flex; align-items:center; gap:16px; }
+.calendar-header-meta { display:flex; align-items:center; gap:16px; min-width:0; }
 .kw-label { font-size:11px; color:var(--muted); white-space:nowrap; }
 .kompakt .calendar-toolbar { min-height:64px; padding:9px 14px; gap:12px; }
-.calendar-header-meta .legend-filters { gap:10px; }
-.calendar-header-meta .legend-item { font-size:11px; gap:5px; }
+.calendar-header-meta .legend-filters { gap:10px; min-width:0; overflow-x:auto; scrollbar-width:thin; }
+.calendar-header-meta .legend-item { font-size:11px; gap:5px; flex:none; white-space:nowrap; }
+.calendar-header-meta .subscription .legend-name { max-width:16ch; overflow:hidden; text-overflow:ellipsis; }
+.calendar-subscription-warning { flex:none; display:grid; place-items:center; min-width:32px; min-height:44px; color:var(--coral-ink); }
+.calendar-subscription-warning .icon { width:15px; height:15px; }
 .calendar-header-meta .legend-item small { display:none; }
 .view-switch { padding:2px; gap:2px; border-radius:9px; }
 .view-switch .icon-button { width:34px; height:36px; min-height:36px; border-radius:7px; }
@@ -492,7 +495,7 @@ dialog.notice-focus { width:min(850px,calc(100vw - 48px)); padding:56px 70px 44p
   .shopping-lists { grid-template-columns:190px minmax(0,1fr); gap:16px; }.category-tabs button { font-size:12px; padding:0 12px; }
 }
 @media(max-width:650px) {
-  .calendar-title-group { width:100%; justify-content:space-between; }.calendar-title-group h2 { width:auto; }
+  .calendar-title-group { flex-basis:100%; justify-content:space-between; }.calendar-title-group h2 { width:auto; }
   .calendar-header-meta .legend-item { font-size:10px; }.calendar-header-meta .kw-label { display:none; }
   .section-top-actions { width:100%; flex-wrap:wrap; }.section-top-actions .control-divider { margin-left:auto; }
   .section-top-actions .text-button { font-size:11px; }.section-main { padding:0 10px 16px; }
@@ -535,18 +538,16 @@ dialog.notice-focus { width:min(850px,calc(100vw - 48px)); padding:56px 70px 44p
   color:var(--calendar-ink); background:var(--calendar-bg); border-left-color:var(--calendar-color);
 }
 .calendar-card .subscription {
-  --calendar-color:var(--accent);
-  --calendar-ink:var(--accent);
-  --calendar-bg:color-mix(in srgb, var(--accent) 15%, var(--panel));
+  --calendar-color:var(--subscription-day-color,var(--accent));
+  --calendar-ink:var(--subscription-day-ink,var(--accent));
+  --calendar-bg:var(--subscription-day-bg,color-mix(in srgb, var(--accent) 15%, var(--panel)));
 }
-.subscription-filters {
-  display:flex; align-items:center; flex-wrap:wrap; gap:0 12px;
-  padding:0 14px; border-bottom:1px solid var(--line); flex-shrink:0;
+:root[data-appearance=night] .calendar-card .subscription {
+  --calendar-color:var(--subscription-night-color,var(--accent));
+  --calendar-ink:var(--subscription-night-ink,var(--accent));
+  --calendar-bg:var(--subscription-night-bg,color-mix(in srgb, var(--accent) 15%, var(--panel)));
 }
-.subscription-filters .legend-filters { flex-wrap:wrap; gap:0 14px; }
-.subscription-filters .legend-item { min-height:36px; font-size:11px; text-align:left; overflow-wrap:anywhere; }
-.subscription-filters .hint { color:var(--muted); font-size:11px; }
-.day-head.subscription span { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+.day-head.subscription span { color:var(--calendar-ink); overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
 .calendar-card .dot,.icloud-mapping :is(.family,.oskar,.karl) .dot {
   background:var(--calendar-color); box-shadow:0 0 0 1px var(--line);
 }

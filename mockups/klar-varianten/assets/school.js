@@ -1,7 +1,7 @@
 import { store } from './data/store.js';
 import { subjectPresentation } from './data/subjects.js';
 import { subjectColorStyle } from './data/subject-colors.js';
-import { webuntis } from './data/webuntis.js';
+import { webuntis, webUntisReconnectMessage } from './data/webuntis.js';
 import { today, week, label, shift, timeNow, mins } from './dates.js';
 import { $, esc, btn, iconBtn, dialog, closeDialog, initDialogs } from './ui.js';
 import { icon } from './icons.js';
@@ -122,10 +122,13 @@ async function refreshWebUntis(force = false) {
       if (connected[id]) {
         if (!loading.has(id) && (force || !wasConnected || Date.now() >= (timetableRetries.get(id) ?? Infinity))) reload.push(id);
       } else if (account.saved) {
-        const message = account.loginRequired ? 'WebUntis-Anmeldung in den Einstellungen prüfen.' : 'WebUntis wird automatisch wieder verbunden …';
+        const message = webUntisReconnectMessage(account);
         if (errors[id] !== message) updated = true;
         errors[id] = message;
         timetableRetries.delete(id);
+      } else if (live[id] || errors[id]) {
+        delete live[id]; delete errors[id]; timetableRetries.delete(id);
+        updated = true;
       }
     }
     if (updated) render();

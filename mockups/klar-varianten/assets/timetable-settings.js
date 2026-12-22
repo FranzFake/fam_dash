@@ -57,7 +57,6 @@ export async function loadTimetableSettings(form) {
   try { status = await webuntis.status(); } catch {}
   if (!list.isConnected) return;
   list.innerHTML = children.map(([id, name]) => childSettings(id, name, status?.accounts?.[id]?.connected === true)).join('');
-  addConnectionButton(list);
   subjectHistory.set(list.closest('.timetable-settings'), usedTimetableSubjects(store.data.timetables,store.data.settings.timetableSubjects));
   list.querySelectorAll('[data-manual-timetable]').forEach(initializeDraft);
   list.setAttribute('aria-busy', 'false');
@@ -207,7 +206,6 @@ export function initTimetableSettings() {
     const replacement = document.querySelector('[data-timetable-child="oskar"]');
     replacement.open = wasOpen;
     if (replacement.hasAttribute('data-manual-timetable')) initializeDraft(replacement);
-    addConnectionButton(replacement.parentElement);
   });
   document.addEventListener('click', event => {
     const action = event.target.closest('[data-action]'), card = action?.closest('[data-manual-timetable]');
@@ -260,10 +258,4 @@ export function initTimetableSettings() {
     const card = event.target.closest('[data-manual-timetable]');
     if (card) { card.open = true; if (event.target.closest('[data-timetable-view="times"]')) showView(card, 'times'); }
   }, true);
-}
-
-function addConnectionButton(list) {
-  const card = list.querySelector('[data-timetable-child="oskar"]');
-  if (!card || card.querySelector('[data-action="webuntis-manage"]')) return;
-  card.querySelector('.timetable-setting-content').insertAdjacentHTML('afterbegin', `<div class="settings-webuntis-actions">${btn('webuntis-manage', icon('school') + (card.hasAttribute('data-manual-timetable') ? ' WebUntis verbinden' : ' WebUntis-Verbindung verwalten'), '', 'text-button')}</div>`);
 }

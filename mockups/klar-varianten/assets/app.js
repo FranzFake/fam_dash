@@ -13,6 +13,8 @@ import { navigation as sharedNavigation, initShell, settings as sharedSettings }
 import { noteCard, initAttention } from './attention.js';
 import { taskPeople, taskState, countdown } from './data/organizer.js';
 import { calendarFeed } from './data/calendar-feed.js';
+import { calendarPalette, normalizeCalendarColor } from './data/calendar-colors.js';
+import { nightPalette } from './data/appearance-preferences.js';
 import { showCalendarEvent } from './calendar-event-details.js';
 import { editICloudEvent, initICloudEditor } from './icloud-editor.js';
 import { calendarPreferences } from './data/calendar-preferences.js';
@@ -34,6 +36,21 @@ const isSubscription = id => id.startsWith('ics-');
 const calendarClass = id => isSubscription(id) ? 'subscription' : id;
 const calendarVisible = id => !state.hiddenCalendars.has(id);
 const subscriptionCalendars = () => calendarFeed.state.subscriptions.map(item => ({ ...item, id: 'ics-' + item.id }));
+const subscriptionStyles = new Map();
+const subscriptionStyle = id => subscriptionStyles.get(id) || '';
+const subscriptionStyleAttr = id => subscriptionStyles.has(id) ? ` style="${subscriptionStyle(id)}"` : '';
+function updateSubscriptionStyles() {
+  subscriptionStyles.clear();
+  const colors = subscriptionCalendars().map(({ id, color }) => [id, normalizeCalendarColor(color)]).filter(([, color]) => color);
+  if (!colors.length) return;
+  const settings = data().settings;
+  const surface = nightPalette(settings.nightDarkness, settings).panel;
+  for (const [id, color] of colors) {
+    const vars = ['day', 'night'].flatMap(theme => Object.entries(calendarPalette(color, theme, surface))
+      .map(([part, value]) => `--subscription-${theme}-${part}:${value}`));
+    subscriptionStyles.set(id, vars.join(';') + ';');
+  }
+}
 const calendarLabel = id => isSubscription(id) ? subscriptionCalendars().find(item => item.id === id)?.name || 'Kalender-Abo' : person(id).name;
 const events = (date, calendar) => allEvents().filter(e => e.date === date && calendarVisible(e.calendar) && (!calendar || calendar === e.calendar)).sort((a, b) => a.time.localeCompare(b.time));
 function visibleRange() {
@@ -57,16 +74,12 @@ function rangeTitle() {
   return `${label(days[0], { day: 'numeric', ...(days[0].slice(0, 7) !== days.at(-1).slice(0, 7) ? { month: 'short' } : {}) })} – ${label(days.at(-1), { day: 'numeric', month: 'long', year: 'numeric' })}`;
 }
 function calendarFilter({ id, name, error }) {
-  return `<button class="legend-item ${calendarClass(id)}" data-action="filter" data-id="${esc(id)}" aria-pressed="${calendarVisible(id)}"${error ? ` title="${esc(error)}"` : ''}><i class="dot"></i>${esc(name)}${calendarVisible(id) ? '' : '<small>aus</small>'}</button>`;
+  return `<button class="legend-item ${calendarClass(id)}" data-action="filter" data-id="${esc(id)}" aria-pressed="${calendarVisible(id)}"${subscriptionStyleAttr(id)}${isSubscription(id) ? ` title="${esc(error ? `${name}: ${error}` : name)}"` : ''}><i class="dot"></i><span class="legend-name">${esc(name)}</span>${calendarVisible(id) ? '' : '<small>aus</small>'}</button>`;
 }
 function calendarFilters() {
-  return `<div class="legend-filters" role="group" aria-label="Kalender ein- und ausblenden">${people.map(calendarFilter).join('')}</div>`;
-}
-function subscriptionFilters() {
   const sources = subscriptionCalendars();
-  if (!sources.length) return '';
   const message = calendarFeed.state.subscriptionError || (sources.some(item => item.error) ? 'Ein Kalender-Abo konnte nicht aktualisiert werden.' : '');
-  return `<div class="subscription-filters"><div class="legend-filters" role="group" aria-label="Kalender-Abos ein- und ausblenden">${sources.map(calendarFilter).join('')}</div>${message ? `<a href="./einstellungen.html#calendar-subscriptions" class="hint">${esc(message)}</a>` : ''}</div>`;
+  return `<div class="legend-filters" role="group" aria-label="Kalender ein- und ausblenden">${[...people, ...sources].map(calendarFilter).join('')}${message ? `<a href="./einstellungen.html#calendar-subscriptions" class="calendar-subscription-warning" aria-label="${esc(message)} Kalender-Abos in den Einstellungen prüfen." title="${esc(message)}">${icon('info')}</a>` : ''}</div>`;
 }
 function sourceControl() {
   const cloud = calendarFeed.usingICloud, feed = calendarFeed.state;
@@ -92,7 +105,7 @@ function timedGrid() {
   const allDay = columns.some(c => events(c.date, c.calendar).some(e => e.allDay)), {hourHeight:height, dynamicHourHeightMax:maxHeight} = preferences();
   const dynamic = height === 'dynamic';
   const key = `${state.mode}/${columns[0].date}`;
-  return `<div class="time-grid ${state.mode === 'day' ? 'day' : 'week'} ${dynamic ? 'dynamic-hours fixed-hours' : height ? 'fixed-hours' : ''} ${allDay ? 'has-all-day' : ''}" data-scroll-key="${key}" data-hours="${hours}" data-from="${from}" data-to="${to}" data-max-height="${maxHeight}" style="--columns:${columns.length};--hours:${hours};--hour-height:${dynamic ? 0 : height}px"><div class="time-head">Uhrzeit</div>${columns.map(c => `<button class="day-head ${weekendClass(c.date)} ${c.date === today() ? 'is-today' : ''} ${c.calendar ? calendarClass(c.calendar) : ''}" data-action="day" data-id="${c.date}" aria-label="${esc(c.name || label(c.date, { weekday: 'long' }))}, ${label(c.date, { day: 'numeric', month: 'long' })}"><span>${esc(c.name || label(c.date, { weekday: 'short' }).replace('.', ''))}</span><strong>${label(c.date, { day: '2-digit' })}</strong>${!c.calendar||c.calendar==='family'?wasteCalendarBadges(c.date):''}${c.date === today() ? '<i>Heute</i>' : ''}</button>`).join('')}${allDay ? `<div class="all-day-label">Ganztägig</div>${columns.map(c => `<div class="all-day-cell ${weekendClass(c.date)} ${c.date === today() ? 'is-today' : ''}">${events(c.date, c.calendar).filter(e => e.allDay).map(e => `<button class="all-day-event ${calendarClass(e.calendar)}" data-action="event" data-id="${esc(e.id)}">${esc(e.title)}</button>`).join('')}</div>`).join('')}` : ''}<div class="time-axis">${Array.from({ length: hours }, (_, i) => `<time style="top:${i / hours * 100}%">${String(i + from).padStart(2, '0')}:00</time>`).join('')}</div>${columns.map(c => `<div class="day-column ${weekendClass(c.date)} ${c.date === today() ? 'is-today' : ''}" data-date="${c.date}" data-calendar="${c.calendar || 'family'}">${layoutEvents(events(c.date, c.calendar))}${nowLine(c.date)}</div>`).join('')}</div>`;
+  return `<div class="time-grid ${state.mode === 'day' ? 'day' : 'week'} ${dynamic ? 'dynamic-hours fixed-hours' : height ? 'fixed-hours' : ''} ${allDay ? 'has-all-day' : ''}" data-scroll-key="${key}" data-hours="${hours}" data-from="${from}" data-to="${to}" data-max-height="${maxHeight}" style="--columns:${columns.length};--hours:${hours};--hour-height:${dynamic ? 0 : height}px"><div class="time-head">Uhrzeit</div>${columns.map(c => `<button class="day-head ${weekendClass(c.date)} ${c.date === today() ? 'is-today' : ''} ${c.calendar ? calendarClass(c.calendar) : ''}"${subscriptionStyleAttr(c.calendar)} data-action="day" data-id="${c.date}" aria-label="${esc(c.name || label(c.date, { weekday: 'long' }))}, ${label(c.date, { day: 'numeric', month: 'long' })}"><span>${esc(c.name || label(c.date, { weekday: 'short' }).replace('.', ''))}</span><strong>${label(c.date, { day: '2-digit' })}</strong>${!c.calendar||c.calendar==='family'?wasteCalendarBadges(c.date):''}${c.date === today() ? '<i>Heute</i>' : ''}</button>`).join('')}${allDay ? `<div class="all-day-label">Ganztägig</div>${columns.map(c => `<div class="all-day-cell ${weekendClass(c.date)} ${c.date === today() ? 'is-today' : ''}">${events(c.date, c.calendar).filter(e => e.allDay).map(e => `<button class="all-day-event ${calendarClass(e.calendar)}"${subscriptionStyleAttr(e.calendar)} data-action="event" data-id="${esc(e.id)}">${esc(e.title)}</button>`).join('')}</div>`).join('')}` : ''}<div class="time-axis">${Array.from({ length: hours }, (_, i) => `<time style="top:${i / hours * 100}%">${String(i + from).padStart(2, '0')}:00</time>`).join('')}</div>${columns.map(c => `<div class="day-column ${weekendClass(c.date)} ${c.date === today() ? 'is-today' : ''}" data-date="${c.date}" data-calendar="${c.calendar || 'family'}">${layoutEvents(events(c.date, c.calendar))}${nowLine(c.date)}</div>`).join('')}</div>`;
 }
 function gridHours() {
   const hour = Math.floor(mins(timeNow()) / 60);
@@ -116,7 +129,7 @@ function layoutEvents(items) {
     result += placed.map(({ e, lane }) => {
       const start = Math.max(startMinutes, mins(e.time)), finish = Math.min(to * 60, mins(e.end));
       if (finish <= start) return '';
-      return `<button class="event ${calendarClass(e.calendar)} ${finish - start <= 60 ? 'short' : ''}" data-action="event" data-id="${esc(e.id)}" style="top:${(start - startMinutes) / span * 100}%;height:calc(${(finish - start) / span * 100}% - 3px);left:calc(${lane * 100 / lanes.length}% + 3px);width:calc(${100 / lanes.length}% - 6px)" aria-label="${esc(e.title)} · ${esc(calendarLabel(e.calendar))} · ${e.time} bis ${e.end}"><time>${e.time}–${e.end}</time><strong>${esc(e.title)}</strong>${e.location ? `<small>${esc(e.location)}</small>` : ''}</button>`;
+      return `<button class="event ${calendarClass(e.calendar)} ${finish - start <= 60 ? 'short' : ''}" data-action="event" data-id="${esc(e.id)}" style="${subscriptionStyle(e.calendar)}top:${(start - startMinutes) / span * 100}%;height:calc(${(finish - start) / span * 100}% - 3px);left:calc(${lane * 100 / lanes.length}% + 3px);width:calc(${100 / lanes.length}% - 6px)" aria-label="${esc(e.title)} · ${esc(calendarLabel(e.calendar))} · ${e.time} bis ${e.end}"><time>${e.time}–${e.end}</time><strong>${esc(e.title)}</strong>${e.location ? `<small>${esc(e.location)}</small>` : ''}</button>`;
     }).join(''); group = [];
   }
   for (const e of items) { if (mins(e.time) >= end) flush(); group.push(e); end = Math.max(group.length === 1 ? 0 : end, mins(e.end)); } flush(); return result;
@@ -127,7 +140,7 @@ function monthGrid() {
   const last = shift(monthShift(first, 1), -1), count = ((dateObj(week(last)[6]) - dateObj(start)) / 86400000) + 1, preview = count === 42 ? 2 : 3;
   return `<div class="month-weekdays">${['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'].map((n, i) => `<span class="${i >= 5 ? 'is-weekend' : ''}">${n}</span>`).join('')}</div><div class="month-grid" style="--weeks:${count / 7}">${Array.from({ length: count }, (_, i) => {
     const d = shift(start, i), list = events(d);
-    return `<div class="month-cell ${weekendClass(d)} ${d.slice(0, 7) !== state.date.slice(0, 7) ? 'outside' : ''} ${d === today() ? 'is-today' : ''}"><button class="month-day" data-action="day" data-id="${d}" aria-label="${label(d, { weekday: 'long', day: 'numeric', month: 'long' })}, ${list.length} Termine"><span class="month-date-row"><span class="month-date">${Number(d.slice(-2))}</span>${wasteCalendarBadges(d)}</span><span class="month-events">${list.slice(0, preview).map(e => `<span class="month-event ${calendarClass(e.calendar)}"><i class="dot"></i><time>${e.allDay ? 'Ganzt.' : e.time}</time><span>${esc(e.title)}</span></span>`).join('')}${list.length > preview ? `<span class="more-events">+${list.length - preview} weitere</span>` : ''}</span></button></div>`;
+    return `<div class="month-cell ${weekendClass(d)} ${d.slice(0, 7) !== state.date.slice(0, 7) ? 'outside' : ''} ${d === today() ? 'is-today' : ''}"><button class="month-day" data-action="day" data-id="${d}" aria-label="${label(d, { weekday: 'long', day: 'numeric', month: 'long' })}, ${list.length} Termine"><span class="month-date-row"><span class="month-date">${Number(d.slice(-2))}</span>${wasteCalendarBadges(d)}</span><span class="month-events">${list.slice(0, preview).map(e => `<span class="month-event ${calendarClass(e.calendar)}"${subscriptionStyleAttr(e.calendar)}><i class="dot"></i><time>${e.allDay ? 'Ganzt.' : e.time}</time><span>${esc(e.title)}</span></span>`).join('')}${list.length > preview ? `<span class="more-events">+${list.length - preview} weitere</span>` : ''}</span></button></div>`;
   }).join('')}</div>`;
 }
 function notes() {
@@ -136,14 +149,20 @@ function notes() {
   return `<aside class="notes-column" id="notes" aria-label="Notizen und Hinweise"><div class="section-heading"><h2>Notizen & Hinweise</h2><div class="heading-actions">${iconBtn('add-note', 'plus', 'Notiz hinzufügen')}</div></div><div class="notes-stack">${[...data().notes].sort((a, b) => Number(b.important) - Number(a.important)).map(noteCard).join('')}${wasteSlot()}</div>${rewardCard()}${taskCard}</aside>`;
 }
 function render() {
+  updateSubscriptionStyles();
+  const previousLegend = $('.calendar-header-meta .legend-filters');
+  const legendScroll = previousLegend?.scrollLeft || 0;
+  const focusedFilter = previousLegend?.contains(document.activeElement) ? document.activeElement.dataset.id : null;
   const scroller = $('.calendar-time-layout'), oldGrid = $('.time-grid'), oldColumn = $('.day-column');
   const scroll = scroller && oldColumn ? { key: oldGrid.dataset.scrollKey, left: scroller.scrollLeft, hours: scroller.scrollTop / (oldColumn.getBoundingClientRect().height / Number(oldGrid.dataset.hours)) } : entryScroll;
   entryScroll = null;
   if (state.mode === 'rolling' && state.date === renderedDay) state.date = today();
   renderedDay = today();
   $('#app').innerHTML = `<div class="app-shell kompakt">${navigation()}<main class="main">${header()}<div class="workspace">${calendar()}${notes()}</div></main></div>`;
+  const legend = $('.calendar-header-meta .legend-filters');
+  legend.scrollLeft = legendScroll;
+  if (focusedFilter) [...legend.querySelectorAll('[data-action="filter"]')].find(filter => filter.dataset.id === focusedFilter)?.focus({ preventScroll: true });
   $('#calendar .calendar-paging').insertAdjacentHTML('beforebegin', `<div class="calendar-source-controls">${sourceControl()}</div>`);
-  $('#calendar .calendar-toolbar').insertAdjacentHTML('afterend', subscriptionFilters());
   if (calendarFeed.state.error) $('#calendar .calendar-toolbar').insertAdjacentHTML('afterend', `<div class="calendar-sync-error" role="status">${esc(calendarFeed.state.error)} Verbindung unter Einstellungen → Kalender prüfen.</div>`);
   const dynamicLayout = sizeDynamicCalendar();
   if (scroll && scroll.key === $('.time-grid')?.dataset.scrollKey) {

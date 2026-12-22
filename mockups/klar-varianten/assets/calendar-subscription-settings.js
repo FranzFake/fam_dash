@@ -1,10 +1,12 @@
 import { calendarSubscriptions } from './data/calendar-subscriptions.js';
+import { defaultSubscriptionColor, normalizeCalendarColor } from './data/calendar-colors.js';
 import { esc } from './ui.js';
 import { icon } from './icons.js';
 
 export function calendarSubscriptionsSection() {
   return `<section class="settings-panel" id="calendar-subscriptions">
     <div class="settings-panel-title">${icon('calendar')}<h2>Kalender-Abos</h2></div>
+    <p class="hint">Bei jedem Abo kannst du die Farbe für Termine und Legende wählen. Änderungen werden automatisch gespeichert und gelten auf allen Bildschirmen.</p>
     <ul class="calendar-subscription-list" data-subscription-list></ul>
     <button type="button" data-subscription-action="berlin" disabled>Schulferien Berlin abonnieren</button>
     <details data-subscription-custom>
@@ -28,14 +30,16 @@ export function attachCalendarSubscriptions(form) {
   const formattedTime = new Intl.DateTimeFormat('de-DE', { timeZone: 'Europe/Berlin', dateStyle: 'medium', timeStyle: 'short' });
   let busy = false, snapshot;
 
-  function update() {
+  function update(focusId) {
     const subscriptions = snapshot?.subscriptions || [];
     list.hidden = !subscriptions.length;
     list.innerHTML = subscriptions.map(item => {
       const checked = item.checkedAt ? 'Aktualisiert am ' + formattedTime.format(new Date(item.checkedAt)) : '';
       const feedback = item.error ? item.error + (checked ? ' Letzter Stand bleibt sichtbar.' : '') : checked;
-      return `<li><div><strong>${esc(item.name)}</strong><small>${esc(feedback)}</small></div><button type="button" data-subscription-action="remove" data-id="${esc(item.id)}" aria-label="${esc(item.name)} entfernen">Entfernen</button></li>`;
+      const color = normalizeCalendarColor(item.color);
+      return `<li><div><strong>${esc(item.name)}</strong><small>${esc(feedback)}</small></div><div class="subscription-actions"><label class="subscription-color">Farbe<input type="color" value="${color || defaultSubscriptionColor}" data-subscription-color data-id="${esc(item.id)}" aria-label="Farbe für ${esc(item.name)}"></label>${color ? `<button type="button" class="text-button" data-subscription-action="reset-color" data-id="${esc(item.id)}" aria-label="Standardfarbe für ${esc(item.name)}">Standard</button>` : ''}<button type="button" data-subscription-action="remove" data-id="${esc(item.id)}" aria-label="${esc(item.name)} entfernen">Entfernen</button></div></li>`;
     }).join('');
+    if (focusId) [...list.querySelectorAll('[data-subscription-color]')].find(input => input.dataset.id === focusId)?.focus({ preventScroll: true });
     berlinButton.hidden = !!snapshot?.hasBerlin;
     berlinButton.disabled = addButton.disabled = !snapshot?.canAdd;
     panel.querySelector('[data-subscription-custom]').hidden = !!snapshot && !snapshot.canAdd;
@@ -45,8 +49,9 @@ export function attachCalendarSubscriptions(form) {
     if (busy) return;
     busy = true;
     panel.setAttribute('aria-busy', 'true');
-    panel.querySelectorAll('button').forEach(button => { button.disabled = true; });
-    status.textContent = action?.action === 'remove' ? 'Abo wird entfernt …' : 'Kalender wird geladen …';
+    panel.querySelectorAll('button, [data-subscription-color]').forEach(control => { control.disabled = true; });
+    const coloring = action?.action === 'set-color';
+    status.textContent = coloring ? 'Farbe wird gespeichert …' : action?.action === 'remove' ? 'Abo wird entfernt …' : 'Kalender wird geladen …';
     try {
       snapshot = action ? await calendarSubscriptions.change(action) : await calendarSubscriptions.settings();
       if (!panel.isConnected) return;
@@ -54,14 +59,17 @@ export function attachCalendarSubscriptions(form) {
         name.value = url.value = '';
         panel.querySelector('[data-subscription-custom]').open = false;
       }
-      status.textContent = action?.action === 'remove' ? 'Abo entfernt.' : action ? 'Kalender abonniert.' : 'Abos gelten auf allen Bildschirmen und werden automatisch aktualisiert.';
+      status.textContent = coloring ? 'Farbe gespeichert.' : action?.action === 'remove' ? 'Abo entfernt.' : action ? 'Kalender abonniert.' : 'Abos gelten auf allen Bildschirmen und werden automatisch aktualisiert.';
     } catch (error) {
       if (!panel.isConnected) return;
       if (error.status === 401) window.dispatchEvent(new Event('settings-session-expired'));
       status.textContent = error.name === 'TimeoutError' ? 'Der Kalender hat nicht rechtzeitig geantwortet.' : error.message;
     } finally {
       busy = false;
-      if (panel.isConnected) { panel.setAttribute('aria-busy', 'false'); update(); }
+      if (panel.isConnected) {
+        panel.setAttribute('aria-busy', 'false');
+        update(coloring ? action.id : null);
+      }
     }
   }
 
@@ -77,6 +85,11 @@ export function attachCalendarSubscriptions(form) {
     if (button.dataset.subscriptionAction === 'add') addCalendar();
     if (button.dataset.subscriptionAction === 'berlin') void run({ action: 'berlin' });
     if (button.dataset.subscriptionAction === 'remove') void run({ action: 'remove', id: button.dataset.id });
+    if (button.dataset.subscriptionAction === 'reset-color') void run({ action: 'set-color', id: button.dataset.id, color: '' });
+  });
+  panel.addEventListener('change', event => {
+    const input = event.target.closest('[data-subscription-color]');
+    if (input) void run({ action: 'set-color', id: input.dataset.id, color: input.value });
   });
   panel.addEventListener('keydown', event => {
     if (event.key !== 'Enter' || ![name, url].includes(event.target)) return;

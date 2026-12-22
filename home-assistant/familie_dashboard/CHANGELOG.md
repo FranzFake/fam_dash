@@ -1,5 +1,11 @@
 # Änderungen
 
+## 1.3.1
+
+- Für jedes Kalender-Abo lässt sich eine eigene Farbe für Termine und Legende einstellen. Die Abo-Einträge stehen in derselben Kalenderlegende wie die übrigen Kalender.
+- Der WebUntis-Zugang lässt sich unter **Einstellungen → Stundenpläne → WebUntis-Zugang** neu anmelden oder trennen. Die Zugangsverwaltung erfordert die Einstellungs-PIN.
+- Bei einer fehlgeschlagenen WebUntis-Anmeldung zeigt das Dashboard den zuletzt bekannten Fehler und gegebenenfalls die Uhrzeit des nächsten automatischen Versuchs an.
+
 ## 1.3.0
 
 - Unter **Einstellungen → Kalender → Kalender-Abos** lassen sich die Berliner Schulferien und weitere öffentliche ICS-Kalender abonnieren. Abos werden regelmäßig aktualisiert und können einzeln ein- und ausgeblendet werden.
