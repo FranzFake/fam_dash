@@ -6,6 +6,16 @@
 .settings-panel-grid>.settings-panel{grid-column:auto;grid-row:auto}
 .settings-panel-grid>.settings-calendar-access,.settings-panel-grid>.settings-school,.settings-panel-grid>.settings-icloud{grid-column:1/-1}
 .settings-panel-grid>.settings-icloud{grid-column:auto!important}
+.calendar-subscription-list { list-style:none; padding:0; margin:0 0 12px; }
+.calendar-subscription-list li {
+  display:flex; align-items:center; justify-content:space-between; gap:12px;
+  padding:10px 0; border-bottom:1px solid var(--line);
+}
+.calendar-subscription-list div { min-width:0; overflow-wrap:anywhere; }
+.calendar-subscription-list small { display:block; margin-top:3px; color:var(--muted); }
+#calendar-subscriptions details { margin:12px 0; }
+#calendar-subscriptions summary { cursor:pointer; }
+#calendar-subscriptions .field { margin-top:12px; }
 .settings-panel-grid>.settings-school{grid-row:auto}
 .settings-panel-grid .settings-panel-title{justify-content:space-between;flex-wrap:wrap}
 .settings-panel-grid .settings-panel-title>.icon{margin-right:auto}

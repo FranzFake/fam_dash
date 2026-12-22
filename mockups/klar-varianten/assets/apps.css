@@ -32,6 +32,13 @@
 .apps-setup summary .icon { width:17px;height:17px; }
 .apps-setup ol { padding-left:23px;margin:12px 0; }
 .apps-setup li { margin-bottom:10px; }
+.apps-component { max-width:560px;margin:14px 0; }
+.apps-component label { display:block;color:var(--ink);font-weight:650; }
+.apps-component div { display:flex;flex-wrap:wrap;gap:8px; }
+.apps-component input,.apps-component button { min-height:42px;padding:6px 12px;border:1px solid var(--line);border-radius:8px;font:inherit;color:var(--ink);background:var(--panel); }
+.apps-component input { flex:1;min-width:0; }
+.apps-component button { background:var(--soft);color:var(--accent);cursor:pointer; }
+.apps-component p:not(:empty) { margin-top:6px; }
 .apps-setup a { color:var(--accent);display:inline-flex;align-items:center;gap:4px;margin-top:12px; }
 .apps-setup a .icon { width:15px;height:15px; }
 @media(max-width:900px) { .apps-content { padding:24px 18px; }.apps-return { align-items:flex-start;flex-wrap:wrap;gap:12px; }.apps-return>div { flex:1;min-width:200px; }.apps-calendar-link { margin-left:58px; }.native-app-grid { grid-template-columns:repeat(auto-fill,minmax(210px,1fr)); } }

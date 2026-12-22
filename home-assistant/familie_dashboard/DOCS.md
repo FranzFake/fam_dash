@@ -8,6 +8,14 @@
 
 Updates werden über den Home-Assistant-Store installiert. Die App dabei installiert lassen, damit ihr Datenbereich erhalten bleibt.
 
+Für einen eigenen Build das vollständige Add-on mit <code>npm run package:ha</code> bauen. WebUntis und die anderen Verbindungen benötigen den Server im Add-on. Die mit <code>npm run build</code> erzeugten Dateien allein enthalten nur die Oberfläche.
+
+## Kalender abonnieren
+
+Im Familien-Dashboard **Einstellungen → Kalender → Kalender-Abos** öffnen und **Schulferien Berlin abonnieren** wählen. Für weitere Kalender unter **Weiteren ICS-Kalender abonnieren** einen Namen und den öffentlichen HTTPS-Link zur ICS-Datei eingeben. Auch <code>webcal://</code>-Links funktionieren, wenn der Anbieter HTTPS unterstützt.
+
+Die Termine erscheinen schreibgeschützt im Kalender. Die Filter über dem Kalender blenden jedes Abo ein oder aus. Das Add-on lädt die Daten alle sechs Stunden und zeigt bei einem vorübergehenden Fehler den zuletzt geladenen Stand weiter an. Die Abos und ihre Daten gelten für alle Bildschirme.
+
 ## Direkt im Browser oder in Fully Kiosk öffnen
 
 1. In **Home Assistant → Einstellungen → Apps (früher Add-ons) → Familien-Dashboard → Konfiguration** den Abschnitt **Optionen** öffnen.
@@ -49,6 +57,8 @@ Falls Fully Kiosk beim Aufwachen vor der Webseite noch kurz eine helle Fläche z
 ## Android-Apps öffnen
 
 Unter **Apps** öffnet die Cookidoo-Kachel die installierte Thermomix-Cookidoo-App. In Fully Kiosk unter **Advanced Web Settings → Open Other URL Schemes** App-Links zulassen. Wenn die JavaScript-Schnittstelle bereits aktiviert ist, wird alternativ die dokumentierte Fully-Funktion zum App-Start verwendet. Bei Bedarf `com.vorwerk.cookidoo` in der App-Freigabeliste erlauben; bei Android Lock Task Mode auch dessen Freigaben beachten.
+
+Die Cookidoo-Kachel verwendet die Startaktivität der Android-App. Falls deine App-Version eine andere Startaktivität hat, öffne in Fully unter **Universal Launcher → Select Items to Show** den Cookidoo-Eintrag. Den dort angezeigten **Component Name** kannst du im Dashboard unter **Apps → Cookidoo & Rückweg einrichten** eintragen. Die Einstellung gilt für diesen Browser und diese Dashboard-Adresse. Ein leeres Feld verwendet den Standard.
 
 Für den Rückweg Fully Kiosk als Android-Standard-Startapp festlegen und die Android-Home-Taste bzw. Home-Geste erreichbar lassen. **Home** führt aus Cookidoo zurück zu Fully; **Android-Zurück** führt nach dem Verlassen von Cookidoo ebenfalls zurück. Das Dashboard bleibt geöffnet und wechselt nach der Rückkehr zum Kalender. Eine aktive Displaysperre erfordert weiterhin die Display-PIN.
 

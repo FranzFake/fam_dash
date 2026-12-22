@@ -534,6 +534,19 @@ dialog.notice-focus { width:min(850px,calc(100vw - 48px)); padding:56px 70px 44p
 .calendar-card :is(.event,.month-event,.all-day-event) {
   color:var(--calendar-ink); background:var(--calendar-bg); border-left-color:var(--calendar-color);
 }
+.calendar-card .subscription {
+  --calendar-color:var(--accent);
+  --calendar-ink:var(--accent);
+  --calendar-bg:color-mix(in srgb, var(--accent) 15%, var(--panel));
+}
+.subscription-filters {
+  display:flex; align-items:center; flex-wrap:wrap; gap:0 12px;
+  padding:0 14px; border-bottom:1px solid var(--line); flex-shrink:0;
+}
+.subscription-filters .legend-filters { flex-wrap:wrap; gap:0 14px; }
+.subscription-filters .legend-item { min-height:36px; font-size:11px; text-align:left; overflow-wrap:anywhere; }
+.subscription-filters .hint { color:var(--muted); font-size:11px; }
+.day-head.subscription span { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
 .calendar-card .dot,.icloud-mapping :is(.family,.oskar,.karl) .dot {
   background:var(--calendar-color); box-shadow:0 0 0 1px var(--line);
 }

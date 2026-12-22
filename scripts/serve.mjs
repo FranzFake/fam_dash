@@ -14,6 +14,7 @@ import { createWasteApi } from './waste-api.mjs';
 import { createDisplayControlApi } from './display-control-api.mjs';
 import { openConnectionStore } from './connection-store.mjs';
 import { createPhotoNotifications } from './photo-notifications.mjs';
+import { createCalendarSubscriptionsApi } from './calendar-subscriptions-api.mjs';
 
 try { loadServerEnvironment(); }
 catch (error) { console.error(error.message); process.exit(1); }
@@ -30,6 +31,7 @@ const googleRoutes = createGoogleRoutesApi();
 const googleTiles = createGoogleTilesApi();
 const appSettings = createAppSettingsApi({connectionStore});
 const organizer = createOrganizerApi({connectionStore});
+const subscriptions = createCalendarSubscriptionsApi({ connectionStore, authorizeSettings: organizer.authorizeSettings });
 const display = createDisplayControlApi({connectionStore,authorizeSettings:organizer.authorizeSettings,revokeSettings:organizer.revokeSettings});
 const notifications = createPhotoNotifications({connectionStore,authorizeSettings:organizer.authorizeSettings,isLocked:display.isLocked});
 const waste = createWasteApi({connectionStore,authorizeSettings:organizer.authorizeSettings,calendar:icloud});
@@ -47,6 +49,7 @@ const server = http.createServer(async (req, res) => {
     if (await notifications(req,res,url)) return;
     if (await appSettings(req, res, url)) return;
     if (await organizer(req, res, url)) return;
+    if (await subscriptions(req, res, url)) return;
     if (await waste(req, res, url)) return;
     if (await webuntis(req, res, url)) return;
     if (await icloud(req, res, url)) return;
@@ -69,6 +72,17 @@ const server = http.createServer(async (req, res) => {
   } catch { res.writeHead(404); res.end('Nicht gefunden'); }
 });
 let monitorTimer;
-server.once('listening',()=>{void display.reconnect();void icloud.reconnect();void webuntis.reconnect();void waste.reconnect();monitorTimer=setInterval(()=>{void display.reconnect();void icloud.reconnect();void webuntis.reconnect();void waste.reconnect();},15000);monitorTimer.unref();});
+const refreshConnections = () => {
+  void display.reconnect();
+  void icloud.reconnect();
+  void webuntis.reconnect();
+  void waste.reconnect();
+  void subscriptions.reconnect();
+};
+server.once('listening', () => {
+  refreshConnections();
+  monitorTimer = setInterval(refreshConnections, 15000);
+  monitorTimer.unref();
+});
 server.once('close',()=>{clearInterval(monitorTimer);notifications.close();});
 server.listen(port, '127.0.0.1', () => console.log(`Familien-Dashboard: http://127.0.0.1:${port}${base}`));

@@ -1,4 +1,3 @@
-import './home-assistant-embed.js';
 import { store, organizerStatus } from './data/store.js';
 import { btn, safeUrl, toast } from './ui.js';
 import { icon } from './icons.js';

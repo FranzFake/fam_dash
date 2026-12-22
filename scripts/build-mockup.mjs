@@ -40,4 +40,4 @@ async function fingerprint(directory) {
 }
 await fingerprint(target);
 await writeFile(path.join(target, 'build-info.json'), JSON.stringify({ build: hash.digest('hex').slice(0, 24) }) + '\n');
-console.log('Familien-Dashboard nach dist/ gebaut. Inhalt für Home Assistant nach /config/www/familie/ kopieren.');
+console.log('Oberfläche nach dist/ gebaut. Lokal mit npm run dev öffnen. Für Home Assistant das vollständige Add-on mit npm run package:ha bauen.');

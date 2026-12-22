@@ -1,4 +1,3 @@
-import './home-assistant-embed.js';
 import { dashboardPage } from './page-navigation.js';
 import { initPhotoNotifications } from './photo-notifications.js';
 

@@ -13,6 +13,7 @@ import { navigation as sharedNavigation, initShell, settings as sharedSettings }
 import { noteCard, initAttention } from './attention.js';
 import { taskPeople, taskState, countdown } from './data/organizer.js';
 import { calendarFeed } from './data/calendar-feed.js';
+import { showCalendarEvent } from './calendar-event-details.js';
 import { editICloudEvent, initICloudEditor } from './icloud-editor.js';
 import { calendarPreferences } from './data/calendar-preferences.js';
 import { calendarCanWrite } from './data/calendar-access.js';
@@ -22,14 +23,19 @@ import { navigateApp } from './page-navigation.js';
 
 const params = new URLSearchParams(location.search);
 const requestedMode = params.get('view') === 'workweek' ? 'rolling' : params.get('view');
-const state = { mode: ['day', 'rolling', 'week', 'month'].includes(requestedMode) ? requestedMode : 'rolling', date: validDate(params.get('date')) ? params.get('date') : today(), filters: new Set(people.map(p => p.id)) };
+const state = { mode: ['day', 'rolling', 'week', 'month'].includes(requestedMode) ? requestedMode : 'rolling', date: validDate(params.get('date')) ? params.get('date') : today(), hiddenCalendars: new Set() };
 const data = () => store.data;
 const preferences = () => calendarPreferences(data().settings);
 const rollingDates = () => Array.from({ length: preferences().rollingDays }, (_, i) => shift(state.date, i));
 let renderedDay = today();
 let entryScroll = calendarReturn().href === './' + location.pathname.split('/').at(-1) + location.search + location.hash ? calendarReturn().scroll : null;
 const allEvents = () => calendarFeed.events();
-const events = (date, calendar) => allEvents().filter(e => e.date === date && state.filters.has(e.calendar) && (!calendar || calendar === e.calendar)).sort((a, b) => a.time.localeCompare(b.time));
+const isSubscription = id => id.startsWith('ics-');
+const calendarClass = id => isSubscription(id) ? 'subscription' : id;
+const calendarVisible = id => !state.hiddenCalendars.has(id);
+const subscriptionCalendars = () => calendarFeed.state.subscriptions.map(item => ({ ...item, id: 'ics-' + item.id }));
+const calendarLabel = id => isSubscription(id) ? subscriptionCalendars().find(item => item.id === id)?.name || 'Kalender-Abo' : person(id).name;
+const events = (date, calendar) => allEvents().filter(e => e.date === date && calendarVisible(e.calendar) && (!calendar || calendar === e.calendar)).sort((a, b) => a.time.localeCompare(b.time));
 function visibleRange() {
   if (state.mode === 'rolling') return [state.date, shift(state.date, preferences().rollingDays)];
   if (state.mode === 'day') return [state.date, shift(state.date, 1)];
@@ -50,7 +56,18 @@ function rangeTitle() {
   if (state.mode === 'month') return label(state.date, { month: 'long', year: 'numeric' });
   return `${label(days[0], { day: 'numeric', ...(days[0].slice(0, 7) !== days.at(-1).slice(0, 7) ? { month: 'short' } : {}) })} – ${label(days.at(-1), { day: 'numeric', month: 'long', year: 'numeric' })}`;
 }
-function calendarFilters() { return `<div class="legend-filters" role="group" aria-label="Kalender ein- und ausblenden">${people.map(p => `<button class="legend-item ${p.id}" data-action="filter" data-id="${p.id}" aria-pressed="${state.filters.has(p.id)}"><i class="dot"></i>${p.name}${!state.filters.has(p.id) ? '<small>aus</small>' : ''}</button>`).join('')}</div>`; }
+function calendarFilter({ id, name, error }) {
+  return `<button class="legend-item ${calendarClass(id)}" data-action="filter" data-id="${esc(id)}" aria-pressed="${calendarVisible(id)}"${error ? ` title="${esc(error)}"` : ''}><i class="dot"></i>${esc(name)}${calendarVisible(id) ? '' : '<small>aus</small>'}</button>`;
+}
+function calendarFilters() {
+  return `<div class="legend-filters" role="group" aria-label="Kalender ein- und ausblenden">${people.map(calendarFilter).join('')}</div>`;
+}
+function subscriptionFilters() {
+  const sources = subscriptionCalendars();
+  if (!sources.length) return '';
+  const message = calendarFeed.state.subscriptionError || (sources.some(item => item.error) ? 'Ein Kalender-Abo konnte nicht aktualisiert werden.' : '');
+  return `<div class="subscription-filters"><div class="legend-filters" role="group" aria-label="Kalender-Abos ein- und ausblenden">${sources.map(calendarFilter).join('')}</div>${message ? `<a href="./einstellungen.html#calendar-subscriptions" class="hint">${esc(message)}</a>` : ''}</div>`;
+}
 function sourceControl() {
   const cloud = calendarFeed.usingICloud, feed = calendarFeed.state;
   const text = feed.loading ? 'Lädt …' : feed.error && cloud ? 'Verbindung prüfen' : cloud ? 'iCloud' : 'Nicht verbunden';
@@ -62,7 +79,9 @@ function calendar() {
 function calendarMeta() { return state.mode === 'rolling' ? `${preferences().rollingDays} Tage ab ${state.date === today() ? 'heute' : label(state.date, { day: 'numeric', month: 'short' })}` : `KW ${weekNumber(state.date)}`; }
 function weekNumber(d) { const x = dateObj(d); x.setUTCDate(x.getUTCDate() + 4 - (x.getUTCDay() || 7)); return Math.ceil((((x - new Date(Date.UTC(x.getUTCFullYear(), 0, 1))) / 86400000) + 1) / 7); }
 const weekendClass = date => [0, 6].includes(dateObj(date).getUTCDay()) ? 'is-weekend' : '';
-const calendarColumns = () => state.mode === 'day' ? people.filter(p => state.filters.has(p.id)).map(p => ({ date: state.date, calendar: p.id, name: p.name })) : (state.mode === 'rolling' ? rollingDates() : week(state.date)).map(date => ({ date }));
+const calendarColumns = () => state.mode === 'day'
+  ? [...people, ...subscriptionCalendars()].filter(p => calendarVisible(p.id)).map(p => ({ date: state.date, calendar: p.id, name: p.name }))
+  : (state.mode === 'rolling' ? rollingDates() : week(state.date)).map(date => ({ date }));
 function timeGrid() {
   return `<div class="calendar-time-layout" tabindex="0" role="region" aria-label="Kalender · zum Scrollen wischen">${timedGrid()}</div>`;
 }
@@ -73,12 +92,12 @@ function timedGrid() {
   const allDay = columns.some(c => events(c.date, c.calendar).some(e => e.allDay)), {hourHeight:height, dynamicHourHeightMax:maxHeight} = preferences();
   const dynamic = height === 'dynamic';
   const key = `${state.mode}/${columns[0].date}`;
-  return `<div class="time-grid ${state.mode === 'day' ? 'day' : 'week'} ${dynamic ? 'dynamic-hours fixed-hours' : height ? 'fixed-hours' : ''} ${allDay ? 'has-all-day' : ''}" data-scroll-key="${key}" data-hours="${hours}" data-from="${from}" data-to="${to}" data-max-height="${maxHeight}" style="--columns:${columns.length};--hours:${hours};--hour-height:${dynamic ? 0 : height}px"><div class="time-head">Uhrzeit</div>${columns.map(c => `<button class="day-head ${weekendClass(c.date)} ${c.date === today() ? 'is-today' : ''} ${c.calendar || ''}" data-action="day" data-id="${c.date}" aria-label="${esc(c.name || label(c.date, { weekday: 'long' }))}, ${label(c.date, { day: 'numeric', month: 'long' })}"><span>${c.name || label(c.date, { weekday: 'short' }).replace('.', '')}</span><strong>${label(c.date, { day: '2-digit' })}</strong>${!c.calendar||c.calendar==='family'?wasteCalendarBadges(c.date):''}${c.date === today() ? '<i>Heute</i>' : ''}</button>`).join('')}${allDay ? `<div class="all-day-label">Ganztägig</div>${columns.map(c => `<div class="all-day-cell ${weekendClass(c.date)} ${c.date === today() ? 'is-today' : ''}">${events(c.date, c.calendar).filter(e => e.allDay).map(e => `<button class="all-day-event ${e.calendar}" data-action="event" data-id="${esc(e.id)}">${esc(e.title)}</button>`).join('')}</div>`).join('')}` : ''}<div class="time-axis">${Array.from({ length: hours }, (_, i) => `<time style="top:${i / hours * 100}%">${String(i + from).padStart(2, '0')}:00</time>`).join('')}</div>${columns.map(c => `<div class="day-column ${weekendClass(c.date)} ${c.date === today() ? 'is-today' : ''}" data-date="${c.date}" data-calendar="${c.calendar || 'family'}">${layoutEvents(events(c.date, c.calendar))}${nowLine(c.date)}</div>`).join('')}</div>`;
+  return `<div class="time-grid ${state.mode === 'day' ? 'day' : 'week'} ${dynamic ? 'dynamic-hours fixed-hours' : height ? 'fixed-hours' : ''} ${allDay ? 'has-all-day' : ''}" data-scroll-key="${key}" data-hours="${hours}" data-from="${from}" data-to="${to}" data-max-height="${maxHeight}" style="--columns:${columns.length};--hours:${hours};--hour-height:${dynamic ? 0 : height}px"><div class="time-head">Uhrzeit</div>${columns.map(c => `<button class="day-head ${weekendClass(c.date)} ${c.date === today() ? 'is-today' : ''} ${c.calendar ? calendarClass(c.calendar) : ''}" data-action="day" data-id="${c.date}" aria-label="${esc(c.name || label(c.date, { weekday: 'long' }))}, ${label(c.date, { day: 'numeric', month: 'long' })}"><span>${esc(c.name || label(c.date, { weekday: 'short' }).replace('.', ''))}</span><strong>${label(c.date, { day: '2-digit' })}</strong>${!c.calendar||c.calendar==='family'?wasteCalendarBadges(c.date):''}${c.date === today() ? '<i>Heute</i>' : ''}</button>`).join('')}${allDay ? `<div class="all-day-label">Ganztägig</div>${columns.map(c => `<div class="all-day-cell ${weekendClass(c.date)} ${c.date === today() ? 'is-today' : ''}">${events(c.date, c.calendar).filter(e => e.allDay).map(e => `<button class="all-day-event ${calendarClass(e.calendar)}" data-action="event" data-id="${esc(e.id)}">${esc(e.title)}</button>`).join('')}</div>`).join('')}` : ''}<div class="time-axis">${Array.from({ length: hours }, (_, i) => `<time style="top:${i / hours * 100}%">${String(i + from).padStart(2, '0')}:00</time>`).join('')}</div>${columns.map(c => `<div class="day-column ${weekendClass(c.date)} ${c.date === today() ? 'is-today' : ''}" data-date="${c.date}" data-calendar="${c.calendar || 'family'}">${layoutEvents(events(c.date, c.calendar))}${nowLine(c.date)}</div>`).join('')}</div>`;
 }
 function gridHours() {
   const hour = Math.floor(mins(timeNow()) / 60);
   const [from, to] = visibleRange();
-  const visible = allEvents().filter(e => !e.allDay && e.date >= from && e.date < to);
+  const visible = allEvents().filter(e => !e.allDay && e.date >= from && e.date < to && (!isSubscription(e.calendar) || calendarVisible(e.calendar)));
   const currentDate = today();
   const followsToday = preferences().hourHeight === 'dynamic' && currentDate >= from && currentDate < to;
   return {
@@ -97,7 +116,7 @@ function layoutEvents(items) {
     result += placed.map(({ e, lane }) => {
       const start = Math.max(startMinutes, mins(e.time)), finish = Math.min(to * 60, mins(e.end));
       if (finish <= start) return '';
-      return `<button class="event ${e.calendar} ${finish - start <= 60 ? 'short' : ''}" data-action="event" data-id="${esc(e.id)}" style="top:${(start - startMinutes) / span * 100}%;height:calc(${(finish - start) / span * 100}% - 3px);left:calc(${lane * 100 / lanes.length}% + 3px);width:calc(${100 / lanes.length}% - 6px)" aria-label="${esc(e.title)} · ${person(e.calendar).name} · ${e.time} bis ${e.end}"><time>${e.time}–${e.end}</time><strong>${esc(e.title)}</strong>${e.location ? `<small>${esc(e.location)}</small>` : ''}</button>`;
+      return `<button class="event ${calendarClass(e.calendar)} ${finish - start <= 60 ? 'short' : ''}" data-action="event" data-id="${esc(e.id)}" style="top:${(start - startMinutes) / span * 100}%;height:calc(${(finish - start) / span * 100}% - 3px);left:calc(${lane * 100 / lanes.length}% + 3px);width:calc(${100 / lanes.length}% - 6px)" aria-label="${esc(e.title)} · ${esc(calendarLabel(e.calendar))} · ${e.time} bis ${e.end}"><time>${e.time}–${e.end}</time><strong>${esc(e.title)}</strong>${e.location ? `<small>${esc(e.location)}</small>` : ''}</button>`;
     }).join(''); group = [];
   }
   for (const e of items) { if (mins(e.time) >= end) flush(); group.push(e); end = Math.max(group.length === 1 ? 0 : end, mins(e.end)); } flush(); return result;
@@ -108,7 +127,7 @@ function monthGrid() {
   const last = shift(monthShift(first, 1), -1), count = ((dateObj(week(last)[6]) - dateObj(start)) / 86400000) + 1, preview = count === 42 ? 2 : 3;
   return `<div class="month-weekdays">${['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'].map((n, i) => `<span class="${i >= 5 ? 'is-weekend' : ''}">${n}</span>`).join('')}</div><div class="month-grid" style="--weeks:${count / 7}">${Array.from({ length: count }, (_, i) => {
     const d = shift(start, i), list = events(d);
-    return `<div class="month-cell ${weekendClass(d)} ${d.slice(0, 7) !== state.date.slice(0, 7) ? 'outside' : ''} ${d === today() ? 'is-today' : ''}"><button class="month-day" data-action="day" data-id="${d}" aria-label="${label(d, { weekday: 'long', day: 'numeric', month: 'long' })}, ${list.length} Termine"><span class="month-date-row"><span class="month-date">${Number(d.slice(-2))}</span>${wasteCalendarBadges(d)}</span><span class="month-events">${list.slice(0, preview).map(e => `<span class="month-event ${e.calendar}"><i class="dot"></i><time>${e.allDay ? 'Ganzt.' : e.time}</time><span>${esc(e.title)}</span></span>`).join('')}${list.length > preview ? `<span class="more-events">+${list.length - preview} weitere</span>` : ''}</span></button></div>`;
+    return `<div class="month-cell ${weekendClass(d)} ${d.slice(0, 7) !== state.date.slice(0, 7) ? 'outside' : ''} ${d === today() ? 'is-today' : ''}"><button class="month-day" data-action="day" data-id="${d}" aria-label="${label(d, { weekday: 'long', day: 'numeric', month: 'long' })}, ${list.length} Termine"><span class="month-date-row"><span class="month-date">${Number(d.slice(-2))}</span>${wasteCalendarBadges(d)}</span><span class="month-events">${list.slice(0, preview).map(e => `<span class="month-event ${calendarClass(e.calendar)}"><i class="dot"></i><time>${e.allDay ? 'Ganzt.' : e.time}</time><span>${esc(e.title)}</span></span>`).join('')}${list.length > preview ? `<span class="more-events">+${list.length - preview} weitere</span>` : ''}</span></button></div>`;
   }).join('')}</div>`;
 }
 function notes() {
@@ -124,6 +143,7 @@ function render() {
   renderedDay = today();
   $('#app').innerHTML = `<div class="app-shell kompakt">${navigation()}<main class="main">${header()}<div class="workspace">${calendar()}${notes()}</div></main></div>`;
   $('#calendar .calendar-paging').insertAdjacentHTML('beforebegin', `<div class="calendar-source-controls">${sourceControl()}</div>`);
+  $('#calendar .calendar-toolbar').insertAdjacentHTML('afterend', subscriptionFilters());
   if (calendarFeed.state.error) $('#calendar .calendar-toolbar').insertAdjacentHTML('afterend', `<div class="calendar-sync-error" role="status">${esc(calendarFeed.state.error)} Verbindung unter Einstellungen → Kalender prüfen.</div>`);
   const dynamicLayout = sizeDynamicCalendar();
   if (scroll && scroll.key === $('.time-grid')?.dataset.scrollKey) {
@@ -138,6 +158,10 @@ function render() {
 }
 function eventEditor(id = '', date = state.date, calendar = 'family') {
   const remote = allEvents().find(e => e.id === id);
+  if (remote?.source === 'subscription') {
+    return showCalendarEvent(remote, 'Dieser Termin wird vom abonnierten Kalender aktualisiert.', calendarLabel(remote.calendar));
+  }
+  if (isSubscription(calendar)) return;
   if (remote?.source === 'icloud' || calendarFeed.usingICloud) return editICloudEvent(remote, date, calendar);
   toast('Kalendertermine werden in iCloud gespeichert. Bitte iCloud unter Einstellungen → Kalender verbinden.');
 }
@@ -151,7 +175,7 @@ document.addEventListener('click', event => {
   if (a === 'prev' || a === 'next') { const n = a === 'prev' ? -1 : 1; state.date = state.mode === 'month' ? monthShift(state.date, n) : shift(state.date, n * (state.mode === 'day' ? 1 : 7)); render(); }
   if (a === 'today') { state.date = today(); render(); }
   if (a === 'day') { state.date = id; state.mode = 'day'; render(); }
-  if (a === 'filter') { state.filters.has(id) ? state.filters.delete(id) : state.filters.add(id); render(); }
+  if (a === 'filter') { calendarVisible(id) ? state.hiddenCalendars.add(id) : state.hiddenCalendars.delete(id); render(); }
   if (a === 'calendar') $('#calendar').focus();
   if (a === 'notes') navigateApp('./notizen.html');
   if (a === 'event' || a === 'add-event') eventEditor(a === 'event' ? id : '');

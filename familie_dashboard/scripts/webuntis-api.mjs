@@ -67,15 +67,34 @@ const timeMinutes = t => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
 export function createWebUntisApi({ fetchImpl = globalThis.fetch, connectionStore = null, now = Date.now } = {}) {
   const sessions = new Map(); let requestId = 1;
   let changing = false, changes = Promise.resolve();
-  const json = (res, status, value) => { res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }); res.end(JSON.stringify(value)); };
+  const json = (res, status, value) => {
+    const body = JSON.stringify(value);
+    // Supervisor can forward bounded responses as a whole instead of streaming them.
+    res.writeHead(status, {
+      'Content-Type': 'application/json; charset=utf-8', 'Content-Length': Buffer.byteLength(body),
+      'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff'
+    });
+    res.end(body);
+  };
   async function rpc(account, method, params = {}) {
     let response;
+    const signal = AbortSignal.timeout(15000);
     try {
-      response = await fetchImpl(`https://${account.host}/WebUntis/jsonrpc.do?school=${encodeURIComponent(account.school)}`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(account.sessionId ? { Cookie: 'JSESSIONID=' + account.sessionId } : {}) }, body: JSON.stringify({ id: requestId++, jsonrpc: '2.0', method, params }), signal: AbortSignal.timeout(15000), redirect: 'error' });
-    } catch { throw new ApiError('WebUntis ist nicht erreichbar. Serveradresse und Verbindung prüfen.', 502); }
-    if (!response.ok) throw new ApiError('WebUntis antwortet mit einem Fehler. Bitte später erneut versuchen.', [401, 403].includes(response.status) ? response.status : 502);
-    const text = await response.text(); if (text.length > 4_000_000) throw new ApiError('WebUntis-Antwort zu groß.', 502);
+      response = await fetchImpl(`https://${account.host}/WebUntis/jsonrpc.do?school=${encodeURIComponent(account.school)}`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(account.sessionId ? { Cookie: 'JSESSIONID=' + account.sessionId } : {}) }, body: JSON.stringify({ id: requestId++, jsonrpc: '2.0', method, params }), signal, redirect: 'error' });
+    } catch {
+      if (signal.aborted) throw new ApiError('Zeitüberschreitung beim Abruf von WebUntis.', 504);
+      throw new ApiError('WebUntis ist vom Dashboard-Server aus nicht erreichbar. Serveradresse und Verbindung prüfen.', 502);
+    }
+    if (!response.ok) throw new ApiError(`Der WebUntis-Server hat mit HTTP ${response.status} geantwortet.`, [401, 403, 429].includes(response.status) ? response.status : 502);
+    let text;
+    try { text = await response.text(); }
+    catch {
+      if (signal.aborted) throw new ApiError('Zeitüberschreitung beim Abruf von WebUntis.', 504);
+      throw new ApiError('Die Antwort von WebUntis wurde nicht vollständig übertragen.', 502);
+    }
+    if (text.length > 4_000_000) throw new ApiError('WebUntis-Antwort zu groß.', 502);
     let result; try { result = JSON.parse(text); } catch { throw new ApiError('Die WebUntis-Antwort ist ungültig.', 502); }
+    if (!result || typeof result !== 'object' || Array.isArray(result)) throw new ApiError('Die WebUntis-Antwort ist ungültig.', 502);
     if (result.error) {
       if ([-8520, -8509, -8504, -8502].includes(result.error.code)) throw new ApiError('Sitzung abgelaufen. Bitte erneut verbinden.', 401);
       throw new ApiError(method === 'authenticate' ? 'Anmeldung fehlgeschlagen. Schule, Benutzername und Passwort prüfen; möglicherweise ist ein besonderer API-Zugang erforderlich.' : 'Der WebUntis-Zugang erlaubt diesen Abruf nicht oder die Sitzung ist abgelaufen.', method === 'authenticate' ? 401 : 403);

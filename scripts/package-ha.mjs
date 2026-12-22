@@ -35,6 +35,9 @@ await mkdir(path.join(target, 'scripts'));
 for (const file of ['start-addon.mjs', 'ha-server.mjs', 'ha-ingress.mjs', 'direct-access.mjs', 'photo-notifications.mjs', 'connection-store.mjs', 'app-settings-api.mjs', 'organizer-api.mjs', 'display-control-api.mjs', 'waste-api.mjs', 'waste-providers.mjs', 'waste-calendar.mjs', 'icloud-waste-calendar.mjs', 'auto-reconnect.mjs', 'webuntis-api.mjs', 'webuntis-monitor.mjs', 'webuntis-changes.mjs', 'icloud-api.mjs', 'icloud-caldav.mjs', 'icloud-events.mjs', 'google-routes-api.mjs', 'google-tiles-api.mjs', 'google-route-geometry.mjs']) {
   await cp(path.join(project, 'scripts', file), path.join(target, 'scripts', file));
 }
+for (const file of ['calendar-subscriptions-api.mjs', 'calendar-subscription-parser.mjs', 'calendar-subscription-download.mjs']) {
+  await cp(path.join(project, 'scripts', file), path.join(target, 'scripts', file));
+}
 for (const shared of ['mockups/klar-varianten/assets/data/google-route-traffic.js','mockups/klar-varianten/assets/data/app-settings-schema.js','mockups/klar-varianten/assets/data/organizer-schema.js','mockups/klar-varianten/assets/data/subject-colors.js','mockups/klar-varianten/assets/data/subjects.js','mockups/klar-varianten/assets/data/calendar-colors.js','mockups/klar-varianten/assets/data/webuntis-notice-settings.js','mockups/klar-varianten/assets/data/waste-schema.js']) {
   await mkdir(path.dirname(path.join(target, shared)), { recursive: true });
   await cp(path.join(project, shared), path.join(target, shared));

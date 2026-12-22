@@ -13,6 +13,7 @@ import { authorizeIngress, localApiHeaders } from './ha-ingress.mjs';
 import { randomUUID } from 'node:crypto';
 import { createDirectAccess } from './direct-access.mjs';
 import { createPhotoNotifications } from './photo-notifications.mjs';
+import { createCalendarSubscriptionsApi } from './calendar-subscriptions-api.mjs';
 
 const base = '/local/familie/';
 const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.svg': 'image/svg+xml', '.txt': 'text/plain; charset=utf-8' };
@@ -35,7 +36,8 @@ export async function createHaServer({ root, options = {}, supervisorIp, fetchIm
   const icloud=createICloudApi({fetchImpl,connectionStore});
   const display=createDisplayControlApi({connectionStore,fetchImpl,supervisorToken,authorizeSettings:organizer.authorizeSettings,revokeSettings:organizer.revokeSettings});
   const notifications=createPhotoNotifications({connectionStore,fetchImpl,supervisorToken,authorizeSettings:organizer.authorizeSettings,isLocked:display.isLocked});
-  const handlers = [display, notifications, createAppSettingsApi({ connectionStore }), organizer, createWasteApi({connectionStore,fetchImpl,authorizeSettings:organizer.authorizeSettings,calendar:icloud}), createWebUntisApi({ fetchImpl, connectionStore }), icloud,
+  const subscriptions = createCalendarSubscriptionsApi({ connectionStore, authorizeSettings: organizer.authorizeSettings });
+  const handlers = [display, notifications, createAppSettingsApi({ connectionStore }), organizer, subscriptions, createWasteApi({connectionStore,fetchImpl,authorizeSettings:organizer.authorizeSettings,calendar:icloud}), createWebUntisApi({ fetchImpl, connectionStore }), icloud,
     createGoogleTilesApi({ fetchImpl, apiKey: keys.google_tiles_key || keys.google_routes_key }),
     createGoogleRoutesApi({ fetchImpl, apiKey: keys.google_routes_key })];
   const directAccess = createDirectAccess({password:keys.direct_access_password,connectionStore});

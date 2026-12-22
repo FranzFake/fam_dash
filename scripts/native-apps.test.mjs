@@ -6,7 +6,7 @@ test('App launching uses only the fixed catalog, explicit Android launcher inten
   assert.equal(nativeApps.length,1);
   assert.equal(nativeApp('cookidoo').packageName,'com.vorwerk.cookidoo');
   const intent=androidAppIntent('cookidoo');
-  assert.equal(intent,'intent:#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;package=com.vorwerk.cookidoo;end');
+  assert.equal(intent,'intent:#Intent;component=com.vorwerk.cookidoo/com.cookidoo.android.presentation.splash.SplashScreenActivity;end');
   assert.deepEqual(launchNativeApp('cookidoo',{android:true}),{method:'intent',url:intent});
   assert.deepEqual(launchNativeApp('cookidoo'),{method:'unsupported'});
   for(const id of ['other','com.other.app','intent:#Intent;package=other;end','__proto__']) {
@@ -14,17 +14,17 @@ test('App launching uses only the fixed catalog, explicit Android launcher inten
   }
 });
 
-test('Fully bridge preserves its native receiver and dispatches exactly one package launch; errors cannot masquerade as success',()=>{
-  const calls=[],bridge={startApplication(packageName){assert.equal(this,bridge);calls.push(packageName);}};
+test('Fully bridge preserves its native receiver and dispatches exactly one intent; errors cannot masquerade as success',()=>{
+  const calls=[],bridge={startIntent(url){assert.equal(this,bridge);calls.push(url);}};
   assert.deepEqual(launchNativeApp('cookidoo',{bridge,android:true}),{method:'fully'});
-  assert.deepEqual(calls,['com.vorwerk.cookidoo']);
-  for(const startApplication of [()=>false,()=>{throw Error('Raw device error');}]) {
-    assert.throws(()=>launchNativeApp('cookidoo',{bridge:{startApplication},android:true}),error=>error.message.includes('Cookidoo konnte nicht gestartet werden')&&!error.message.includes('Raw device error'));
+  assert.deepEqual(calls,[androidAppIntent('cookidoo')]);
+  for(const startIntent of [()=>false,()=>{throw Error('Raw device error');}]) {
+    assert.throws(()=>launchNativeApp('cookidoo',{bridge:{startIntent},android:true}),error=>error.message.includes('Cookidoo konnte nicht gestartet werden')&&!error.message.includes('Raw device error'));
   }
 });
 
 test('App page finds the native bridge in same-origin dashboard hosts and tolerates blocked cross-origin parents',()=>{
-  const bridge={startApplication(){}};
+  const bridge={startIntent(){}};
   assert.equal(fullyBridge({fully:bridge}),bridge);
   assert.equal(fullyBridge({parent:{fully:bridge}}),bridge);
   const parent={};Object.defineProperty(parent,'fully',{get(){throw Error('Cross origin');}});

@@ -11,6 +11,8 @@ import { initAttention } from './attention.js';
 import { pageLayout, viewPicker } from './page-layout.js';
 import { liveEvents, timetableBounds, positionCourses, clockAt } from './data/school-events.js';
 let selectedDate = today(), live = {}, errors = {}, connected = {}, loading = new Set(), requests = {};
+const timetableRetries = new Map();
+let checkingConnection = false, connectionError = '';
 let showCancelled = store.data.preferences.showCancelled !== false;
 let schoolStyle = store.data.preferences.schoolStyle;
 let renderedToday = today();
@@ -37,7 +39,7 @@ function liveWeek(id, p) {
 }
 function table(id) {
   const p = plan(id), days = week(selectedDate).slice(0, 5), isLive = !!live[id]; let lessonIndex = 0;
-  return `<section class="school-card ${id}" aria-label="Stundenplan ${name(id)}"><header class="school-card-head"><div class="child-avatar">${name(id)[0]}<i>${icon(id === 'oskar' ? 'ball' : 'palette')}</i></div><div><h2>${name(id)}<span>${esc(isLive && p.className?.includes(' / ') ? 'Persönlicher Plan' : p.className)}</span></h2><p>${esc(p.school)}</p></div><div class="school-head-right"><span class="source-pill ${isLive ? 'live' : ''}">${isLive ? 'WebUntis · Persönlich' : p.manualConfigured ? 'Manuell' : 'Manuell · Beispiel'}</span></div></header>${loading.has(id) ? '<div class="school-status">Stundenplan wird geladen …</div>' : ''}${errors[id] ? `<div class="school-error" role="status">${icon('info')}${esc(errors[id])}<small>Darunter: manuelle Beispieldaten</small></div>` : ''}<div class="school-table-wrap ${isLive ? 'school-live-wrap' : ''}">${isLive ? liveWeek(id, p) : p.empty ? '<div class="school-empty">'+icon('school')+'<h3>Kein Unterricht in dieser Woche</h3><p>WebUntis hat für diese Woche keine Stunden geliefert.</p></div>' : `<table class="school-table"><thead><tr><th scope="col">Stunde<small>Zeit</small></th>${days.map(d => `<th scope="col" class="${d === today() ? 'is-today' : ''}" ${d === today() ? 'aria-current="date"' : ''}>${dayHeading(d)}</th>`).join('')}</tr></thead><tbody>${p.periods.map(period => {
+  return `<section class="school-card ${id}" aria-label="Stundenplan ${name(id)}"><header class="school-card-head"><div class="child-avatar">${name(id)[0]}<i>${icon(id === 'oskar' ? 'ball' : 'palette')}</i></div><div><h2>${name(id)}<span>${esc(isLive && p.className?.includes(' / ') ? 'Persönlicher Plan' : p.className)}</span></h2><p>${esc(p.school)}</p></div><div class="school-head-right"><span class="source-pill ${isLive ? 'live' : ''}">${isLive ? 'WebUntis · Persönlich' : p.manualConfigured ? 'Manuell' : 'Manuell · Beispiel'}</span></div></header>${loading.has(id) ? '<div class="school-status">Stundenplan wird geladen …</div>' : ''}${errors[id] ? `<div class="school-error" role="status">${icon('info')}${esc(errors[id])}<small>${isLive ? 'Darunter: zuletzt geladener WebUntis-Plan' : p.manualConfigured ? 'Darunter: manuell gepflegter Plan' : 'Darunter: manuelle Beispieldaten'}</small></div>` : ''}<div class="school-table-wrap ${isLive ? 'school-live-wrap' : ''}">${isLive ? liveWeek(id, p) : p.empty ? '<div class="school-empty">'+icon('school')+'<h3>Kein Unterricht in dieser Woche</h3><p>WebUntis hat für diese Woche keine Stunden geliefert.</p></div>' : `<table class="school-table"><thead><tr><th scope="col">Stunde<small>Zeit</small></th>${days.map(d => `<th scope="col" class="${d === today() ? 'is-today' : ''}" ${d === today() ? 'aria-current="date"' : ''}>${dayHeading(d)}</th>`).join('')}</tr></thead><tbody>${p.periods.map(period => {
     if (period.break) return `<tr class="break-row"><th scope="row"><time>${esc(period.start)}<br>${esc(period.end)}</time></th><td colspan="5">${icon(period.label === 'Mittagspause' ? 'sun' : 'leaf')}<span>${esc(period.label)}</span><small>${mins(period.end) - mins(period.start)} Min.</small></td></tr>`;
     const row = lessonIndex++;
     return `<tr><th scope="row"><strong>${esc(period.label)}</strong><time>${esc(period.start)}<br>${esc(period.end)}</time></th>${days.map((d, col) => {
@@ -49,7 +51,9 @@ function table(id) {
 function render() {
   renderedToday = today();
   const days = week(selectedDate), style = schoolStyle;
-  $('#app').innerHTML = pageLayout('school', 'Stundenpläne', 'Oskar & Karl · Unterricht, Räume und Pausen', '', `<div class="page-tools school-tools">${viewPicker('Stundenplan-Design', [['atelier', 'Atelier'], ['heft', 'Schulheft'], ['kontrast', 'Kontrast']], style)}<div class="school-week">${iconBtn('prev', 'left', 'Vorherige Woche')}<strong>${label(days[0], { day: 'numeric' })} – ${label(days[4], { day: 'numeric', month: 'long', year: 'numeric' })}</strong>${iconBtn('next', 'right', 'Nächste Woche')}${btn('today', 'Diese Woche')}</div></div><div class="school-two school-style-${style}" id="timetables">${table('oskar')}${table('karl')}</div>`);
+  const failed = connectionError || Object.keys(errors).some(id => connected[id]);
+  const connectionStatus = failed ? `<div class="school-error" role="status">${connectionError ? esc(connectionError) : ''}${btn('refresh-webuntis', 'WebUntis erneut prüfen', '', 'text-button')}</div>` : '';
+  $('#app').innerHTML = pageLayout('school', 'Stundenpläne', 'Oskar & Karl · Unterricht, Räume und Pausen', '', `<div class="page-tools school-tools">${viewPicker('Stundenplan-Design', [['atelier', 'Atelier'], ['heft', 'Schulheft'], ['kontrast', 'Kontrast']], style)}<div class="school-week">${iconBtn('prev', 'left', 'Vorherige Woche')}<strong>${label(days[0], { day: 'numeric' })} – ${label(days[4], { day: 'numeric', month: 'long', year: 'numeric' })}</strong>${iconBtn('next', 'right', 'Nächste Woche')}${btn('today', 'Diese Woche')}</div></div>${connectionStatus}<div class="school-two school-style-${style}" id="timetables">${table('oskar')}${table('karl')}</div>`);
 }
 function editLesson(id, row, col, readOnly = false) {
   const l = plan(id).lessons[row]?.[col] || { subject: '', room: '', teacher: '' };
@@ -65,12 +69,25 @@ function courseDetails(id, index) {
   dialog(e.title, `<div class="live-lesson-details"><span class="course-detail-status ${e.cancelled ? 'is-cancelled' : ''}">${icon(e.cancelled ? 'close' : 'check')}${e.cancelled ? 'Diese Stunde entfällt' : e.changed ? 'Geänderter Unterricht' : 'Findet statt'}</span><section class="course-details"><p><strong>${label(e.date, { weekday: 'long', day: 'numeric', month: 'long' })}</strong></p><p>${e.start}–${e.end} Uhr</p>${e.parts ? `<p class="course-division-label">Teilungsunterricht · ${e.parts.length} Gruppen</p>${e.parts.map((part, i) => `<section class="course-division"><h3>${esc(part.group || 'Gruppe ' + (i + 1))}</h3>${details(part)}</section>`).join('')}` : `${e.group ? `<p>Kurs: ${esc(e.group)}</p>` : ''}${details(e)}`}</section><p class="hint">Aus WebUntis übernommen.</p></div>`);
 }
 async function loadLive(id, refresh = false) {
-  if (!connected[id]) return; const token = requests[id] = (requests[id] || 0) + 1; loading.add(id); render();
-  try { const result = await webuntis.timetable(id, selectedDate, refresh); if (requests[id] !== token) return; if (result.scope !== 'student') throw Error('WebUntis hat keinen bestätigten persönlichen Schülerplan geliefert. Bitte erneut verbinden.'); live[id] = result; delete errors[id]; }
-  catch (error) { if (requests[id] !== token) return; delete live[id]; errors[id] = error.message; if (error.status === 401) connected[id] = false; }
+  if (!connected[id]) return; const date = selectedDate, token = requests[id] = (requests[id] || 0) + 1; loading.add(id); render();
+  try {
+    const result = await webuntis.timetable(id, date, refresh);
+    if (requests[id] !== token || selectedDate !== date) return;
+    if (result.scope !== 'student') throw Error('WebUntis hat keinen bestätigten persönlichen Schülerplan geliefert. Bitte erneut verbinden.');
+    live[id] = result;
+    delete errors[id];
+    timetableRetries.delete(id);
+  } catch (error) {
+    if (requests[id] !== token || selectedDate !== date) return;
+    if (error.retryable) timetableRetries.set(id, Date.now() + 30000);
+    else timetableRetries.delete(id);
+    if (!error.retryable && !error.bridgeUnavailable) delete live[id];
+    errors[id] = error.message;
+    if (error.status === 401 && !error.bridgeUnavailable) connected[id] = false;
+  }
   finally { if (requests[id] === token) { loading.delete(id); render(); } }
 }
-function navigate(n) { selectedDate = n === 0 ? today() : shift(selectedDate, n * 7); live = {}; errors = {}; render(); Object.keys(connected).filter(id => connected[id]).forEach(id => loadLive(id)); }
+function navigate(n) { selectedDate = n === 0 ? today() : shift(selectedDate, n * 7); live = {}; errors = {}; timetableRetries.clear(); render(); Object.keys(connected).filter(id => connected[id]).forEach(id => loadLive(id)); }
 function refreshToday() {
   if (renderedToday === today()) return;
   if (week(selectedDate)[0] === week(renderedToday)[0]) navigate(0);
@@ -86,27 +103,41 @@ document.addEventListener('click', e => {
   if (a === 'show-cancelled') { showCancelled = !showCancelled; store.data.preferences.showCancelled = showCancelled; store.save(); render(); }
   if (a === 'prev' || a === 'next' || a === 'today') navigate(a === 'prev' ? -1 : a === 'next' ? 1 : 0);
   if (a === 'refresh-child') { if ($('#modal').open) closeDialog(); loadLive(id, true); }
+  if (a === 'refresh-webuntis') void refreshWebUntis(true);
 });
 initDialogs(); initShell(); render(); initAppearance(() => store.data.settings); initAttention(); window.addEventListener('family-data', render); window.addEventListener('family-settings', () => { schoolStyle = store.data.preferences.schoolStyle; render(); });
-webuntis.status().then(status => { if (status.apiVersion !== 2) { errors.oskar = 'Der WebUntis-Dienst benötigt die aktualisierte Version. Bis dahin wird kein ungeprüfter Klassen- oder Schulplan angezeigt.'; render(); return; } connected = Object.fromEntries(Object.entries(status.accounts).map(([id, v]) => [id, v.connected && v.scope === 'student'])); render(); Object.keys(connected).filter(id => connected[id]).forEach(id => loadLive(id)); }).catch(() => {});
-setInterval(() => { if (!document.querySelector('dialog[open]')) Object.keys(connected).filter(id => connected[id]).forEach(id => loadLive(id, true)); }, 5 * 60000);
-setInterval(async () => {
-  if (document.visibilityState !== 'visible' || document.querySelector('dialog[open]')) return;
+async function refreshWebUntis(force = false) {
+  if (checkingConnection) return;
+  checkingConnection = true;
   try {
     const status = await webuntis.status();
-    if (status.apiVersion !== 2) return;
-    let updated = false;
+    if (status.apiVersion !== 2 || !status.accounts) throw Error('Der WebUntis-Dienst im Add-on muss aktualisiert werden.');
+    let updated = Boolean(connectionError);
+    connectionError = '';
+    const reload = [];
     for (const [id, account] of Object.entries(status.accounts)) {
-      const wasConnected = connected[id];
+      const wasConnected = Boolean(connected[id]);
       connected[id] = account.connected && account.scope === 'student';
-      if (!!wasConnected !== !!connected[id]) updated = true;
-      if (connected[id] && !wasConnected) { delete errors[id]; await loadLive(id, true); }
-      else if (account.saved && !connected[id]) {
+      if (wasConnected !== Boolean(connected[id])) updated = true;
+      if (connected[id]) {
+        if (!loading.has(id) && (force || !wasConnected || Date.now() >= (timetableRetries.get(id) ?? Infinity))) reload.push(id);
+      } else if (account.saved) {
         const message = account.loginRequired ? 'WebUntis-Anmeldung in den Einstellungen prüfen.' : 'WebUntis wird automatisch wieder verbunden …';
         if (errors[id] !== message) updated = true;
         errors[id] = message;
+        timetableRetries.delete(id);
       }
     }
     if (updated) render();
-  } catch {}
+    for (const id of reload) void loadLive(id, force);
+  } catch (error) {
+    if (connectionError !== error.message) { connectionError = error.message; render(); }
+  } finally {
+    checkingConnection = false;
+  }
+}
+void refreshWebUntis();
+setInterval(() => { if (!document.querySelector('dialog[open]')) Object.keys(connected).filter(id => connected[id] && !loading.has(id)).forEach(id => loadLive(id, true)); }, 5 * 60000);
+setInterval(() => {
+  if (document.visibilityState === 'visible' && !document.querySelector('dialog[open]')) void refreshWebUntis();
 }, 15000);

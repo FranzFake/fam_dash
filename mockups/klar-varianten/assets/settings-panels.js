@@ -15,6 +15,7 @@ import { webUntisNoticeFields } from './webuntis-notice-settings.js';
 import { wasteSettingsSection } from './waste-settings.js';
 import { displaySettingsSection } from './display-settings.js';
 import { photoNotificationSettingsSection } from './photo-notification-settings.js';
+import { calendarSubscriptionsSection } from './calendar-subscription-settings.js';
 
 const tabs = [['calendar','Kalender','calendar'],['school','Stundenpläne','school'],['notes','Notizen','notes'],['tasks','Aufgaben','tasks'],['household','Haushalt','dishes'],['rewards','Belohnungen','trophy'],['shopping','Einkauf','shopping'],['transit','Unterwegs','transit'],['general','Allgemein','settings']];
 const panel = (title, symbol, content, id = '') => `<section class="settings-panel" ${id ? `id="${id}"` : ''}><div class="settings-panel-title">${icon(symbol)}<h2>${title}</h2></div>${content}</section>`;
@@ -22,7 +23,7 @@ const panel = (title, symbol, content, id = '') => `<section class="settings-pan
 export function settingsForm() {
   const s = store.data.settings, p = store.data.preferences;
   const content = {
-    calendar: calendarAccessFields(s) + panel('Kalenderdarstellung','calendar',calendarSettingsFields(s) + calendarColorFields(s),'calendar-settings') + iCloudSettingsSection() + panel('Wetter','sun',field('location','Wetterstandort · Ort oder Postleitzahl',s.location,'text','maxlength="80" autocomplete="off"') + '<p class="hint">Aktuelle Werte, Regen und zehn Tage Vorhersage von Open-Meteo. Der erste gefundene Ort wird verwendet und im Dashboard angezeigt. Die Abfrage übermittelt den gespeicherten Suchort und die ermittelten Koordinaten an Open-Meteo. Aktualisierung alle 15 Minuten.</p>','weather-settings'),
+    calendar: calendarAccessFields(s) + panel('Kalenderdarstellung','calendar',calendarSettingsFields(s) + calendarColorFields(s),'calendar-settings') + iCloudSettingsSection() + calendarSubscriptionsSection() + panel('Wetter','sun',field('location','Wetterstandort · Ort oder Postleitzahl',s.location,'text','maxlength="80" autocomplete="off"') + '<p class="hint">Aktuelle Werte, Regen und zehn Tage Vorhersage von Open-Meteo. Der erste gefundene Ort wird verwendet und im Dashboard angezeigt. Die Abfrage übermittelt den gespeicherten Suchort und die ermittelten Koordinaten an Open-Meteo. Aktualisierung alle 15 Minuten.</p>','weather-settings'),
     school: webUntisNoticeFields() + `<section class="settings-panel settings-school" id="school-settings"><div class="settings-panel-title">${icon('school')}<h2>Stundenpläne</h2></div>${viewPreference('schoolStyle','Darstellung',[['atelier','Atelier'],['heft','Schulheft'],['kontrast','Kontrast']],p.schoolStyle)}${subjectColorFields()}${timetableSettingsSection()}</section>`,
     notes: notesSettings() + photoNotificationSettingsSection(),
     tasks: panel('Aufgaben','tasks',viewPreference('taskView','Standardansicht',[['board','Übersicht'],['people','Nach Personen'],['timeline','Zeitverlauf']],p.taskView) + '<p class="hint">Aufgaben, Personen und Fristen werden auf der Aufgabenseite gepflegt.</p>'),

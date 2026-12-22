@@ -28,6 +28,7 @@ import { attachWebUntisNoticeSettings, readWebUntisNotice } from './webuntis-not
 import { attachWasteSettings } from './waste-settings.js';
 import { attachDisplaySettings } from './display-settings.js';
 import { attachPhotoNotificationSettings } from './photo-notification-settings.js';
+import { attachCalendarSubscriptions } from './calendar-subscription-settings.js';
 
 let unlocked = false, lockTimer;
 function scheduleLock() {
@@ -56,6 +57,7 @@ function render() {
     attachSettingsTabs(form);
     attachCalendarSettings(form);
     attachCalendarColors(form);
+    attachCalendarSubscriptions(form);
     attachHouseholdColors(form);
     attachNightAppearance(form);
     attachSubjectColors(form);
@@ -68,7 +70,7 @@ function render() {
     loadTimetableSettings(form).then(() => {
       if (form.isConnected && unlocked) {
         submit.disabled = false;
-        if (['#transit-settings', '#icloud-settings', '#weather-settings', '#appearance-settings'].includes(location.hash)) $(location.hash)?.scrollIntoView({ block: 'start' });
+        if (['#transit-settings', '#icloud-settings', '#calendar-subscriptions', '#weather-settings', '#appearance-settings'].includes(location.hash)) $(location.hash)?.scrollIntoView({ block: 'start' });
         if (location.hash === '#school-settings' || new URLSearchParams(location.search).has('kind')) focusTimetableSettings();
       }
     });

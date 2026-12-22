@@ -1,5 +1,12 @@
 # Änderungen
 
+## 1.3.0
+
+- Unter **Einstellungen → Kalender → Kalender-Abos** lassen sich die Berliner Schulferien und weitere öffentliche ICS-Kalender abonnieren. Abos werden regelmäßig aktualisiert und können einzeln ein- und ausgeblendet werden.
+- Die Cookidoo-Kachel startet die konkrete Android-App-Aktivität. Für andere App-Versionen lässt sich der Component Name aus Fully Kiosk eintragen.
+- Beim Öffnen des Dashboards über Home Assistant bleiben dessen Kopfzeile und Seitenleiste sichtbar.
+- Stundenplanabrufe zeigen Verbindungsfehler mit dem HTTP-Status an. Bei vorübergehenden Fehlern bleibt der zuletzt geladene WebUntis-Plan sichtbar und der Abruf wird wiederholt.
+
 ## 1.2.1
 
 - Der Kalender stoppt im dynamischen Scrollmodus, sobald das Tagesende sichtbar ist. Danach bewegt sich nur die rote Uhrzeitlinie weiter.
