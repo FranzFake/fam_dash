@@ -1,5 +1,9 @@
 # Änderungen
 
+## 1.3.3
+
+- Ganztagestermine werden mit einer Höhe von 18 Pixeln dargestellt.
+
 ## 1.3.2
 
 - Mehrtägige Ganztagestermine aus iCloud und Kalender-Abos erscheinen in der rollierenden Ansicht, der Wochenansicht und im Monat als durchgehende Balken. In der Monatsansicht läuft der Balken bei einem Wochenwechsel in der nächsten Zeile weiter.

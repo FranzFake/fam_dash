@@ -98,7 +98,7 @@ dialog:has([data-weather-radar]) { width:min(960px,calc(100vw - 32px)); }
 .time-grid>.day-head.is-weekend.is-today,.day-column.is-weekend.is-today,.all-day-cell.is-weekend.is-today,.month-cell.is-weekend.is-today { background-color:color-mix(in srgb,var(--weekend-bg) 70%,var(--soft)); }
 .time-grid>.time-head { left:0; z-index:14; }
 .time-grid>.time-axis { position:sticky; left:0; z-index:9; }
-.calendar-card { --all-day-event-height:15px; --all-day-row-height:calc(var(--all-day-event-height) + 4px); }
+.calendar-card { --all-day-event-height:18px; --all-day-row-height:calc(var(--all-day-event-height) + 4px); }
 .all-day-label,.all-day-strip { position:sticky; top:59px; z-index:11; border-bottom:1px solid var(--line); background:var(--panel); }
 .all-day-label { grid-area:2 / 1; left:0; z-index:13; font-size:9px; line-height:var(--all-day-row-height); color:var(--muted); padding:0 3px; }
 .all-day-strip { grid-area:2 / 2 / 3 / -1; display:grid; grid-template-columns:repeat(var(--columns),minmax(0,1fr)); grid-template-rows:repeat(var(--all-day-rows),var(--all-day-row-height)); max-height:110px; overflow:auto; scrollbar-width:none; }
