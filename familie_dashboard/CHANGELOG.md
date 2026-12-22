@@ -1,5 +1,10 @@
 # Änderungen
 
+## 1.3.2
+
+- Mehrtägige Ganztagestermine aus iCloud und Kalender-Abos erscheinen in der rollierenden Ansicht, der Wochenansicht und im Monat als durchgehende Balken. In der Monatsansicht läuft der Balken bei einem Wochenwechsel in der nächsten Zeile weiter.
+- Ganztagestermine sind 15 Pixel hoch. Überlappende Balken stehen in getrennten Zeilen.
+
 ## 1.3.1
 
 - Für jedes Kalender-Abo lässt sich eine eigene Farbe für Termine und Legende einstellen. Die Abo-Einträge stehen in derselben Kalenderlegende wie die übrigen Kalender.

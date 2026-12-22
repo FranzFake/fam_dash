@@ -173,10 +173,11 @@ h1 { font-size:23px; font-weight:650; letter-spacing:-.7px; }
 .task-row input:checked::after { content:'✓'; color:var(--panel); font-size:15px; }
 .task-row small { display:block; margin-top:3px; font-size:10px; color:var(--muted); }
 .task-row:has(:checked)>span { color:var(--muted); text-decoration:line-through; }
-.month-body { display:flex; flex-direction:column; }
-.month-weekdays { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); flex-shrink:0; border-bottom:1px solid var(--line); }
+.month-body { display:flex; flex-direction:column; overflow:auto; }
+.month-weekdays { position:sticky; top:0; z-index:2; background:var(--panel); display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); flex-shrink:0; border-bottom:1px solid var(--line); }
 .month-weekdays span { padding:11px; color:var(--muted); font-size:11px; text-align:right; }
-.month-grid { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); grid-template-rows:repeat(var(--weeks),minmax(0,1fr)); flex:1; min-height:0; }
+.month-grid { display:grid; grid-auto-rows:minmax(auto,1fr); flex:1; min-height:0; }
+.month-week { position:relative; display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); min-height:calc(65px + var(--all-day-rows) * var(--all-day-row-height)); }
 .month-cell { border-right:1px solid var(--line); border-bottom:1px solid var(--line); min-height:0; min-width:0; overflow:hidden; padding:2px 5px; }
 .month-day { width:100%; height:100%; display:flex; flex-direction:column; align-items:stretch; justify-content:flex-start; gap:0; border:0; border-radius:0; background:transparent; padding:0; }
 .month-events { display:block; text-align:left; }

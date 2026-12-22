@@ -18,6 +18,7 @@ import { nightPalette } from './data/appearance-preferences.js';
 import { showCalendarEvent } from './calendar-event-details.js';
 import { editICloudEvent, initICloudEditor } from './icloud-editor.js';
 import { calendarPreferences } from './data/calendar-preferences.js';
+import { allDayLayout, isMultiDay } from './data/all-day-layout.js';
 import { calendarCanWrite } from './data/calendar-access.js';
 import { followCalendarNow, watchCalendarScroll, resumeCalendarFollow, sizeDynamicCalendar } from './calendar-scroll.js';
 import { wasteSlot, initWaste, wasteCalendarBadges } from './waste-view.js';
@@ -98,14 +99,26 @@ const calendarColumns = () => state.mode === 'day'
 function timeGrid() {
   return `<div class="calendar-time-layout" tabindex="0" role="region" aria-label="Kalender · zum Scrollen wischen">${timedGrid()}</div>`;
 }
+function allDayButton({ event: e, first, last, lane, continuesBefore, continuesAfter }) {
+  const range = isMultiDay(e) ? ` · ${label(e.startDate, { day: 'numeric', month: 'short' })} bis ${label(shift(e.endDate, -1), { day: 'numeric', month: 'short' })}` : '';
+  const title = esc(e.title + range);
+  return `<button class="all-day-event calendar-span ${calendarClass(e.calendar)}${continuesBefore ? ' continues-before' : ''}${continuesAfter ? ' continues-after' : ''}" style="${subscriptionStyle(e.calendar)}grid-column:${first + 1}/${last + 2};grid-row:${lane + 1}" data-action="event" data-id="${esc(e.id)}" title="${title}" aria-label="${title} · ${esc(calendarLabel(e.calendar))} · Ganztägig"><span>${esc(e.title)}</span></button>`;
+}
+function allDayStrip(columns, { segments, rows }) {
+  if (!rows) return '';
+  const cells = columns.map((c, i) => `<div aria-hidden="true" class="all-day-cell ${weekendClass(c.date)} ${c.date === today() ? 'is-today' : ''}" style="grid-column:${i + 1}"></div>`).join('');
+  return `<div class="all-day-label">Ganztägig</div><div class="all-day-strip" style="--all-day-rows:${rows}">${cells}${segments.map(allDayButton).join('')}</div>`;
+}
 function timedGrid() {
   const columns = calendarColumns();
   if (!columns.length) return '<div class="empty-state">Alle Kalender sind ausgeblendet. Einen Kalender in der Legende aktivieren.</div>';
   const { from, to } = gridHours(), hours = to - from;
-  const allDay = columns.some(c => events(c.date, c.calendar).some(e => e.allDay)), {hourHeight:height, dynamicHourHeightMax:maxHeight} = preferences();
+  const dayEvents = columns.map(c => events(c.date, c.calendar));
+  const allDay = allDayLayout(dayEvents.map(list => list.filter(e => e.allDay)), state.mode !== 'day');
+  const {hourHeight:height, dynamicHourHeightMax:maxHeight} = preferences();
   const dynamic = height === 'dynamic';
   const key = `${state.mode}/${columns[0].date}`;
-  return `<div class="time-grid ${state.mode === 'day' ? 'day' : 'week'} ${dynamic ? 'dynamic-hours fixed-hours' : height ? 'fixed-hours' : ''} ${allDay ? 'has-all-day' : ''}" data-scroll-key="${key}" data-hours="${hours}" data-from="${from}" data-to="${to}" data-max-height="${maxHeight}" style="--columns:${columns.length};--hours:${hours};--hour-height:${dynamic ? 0 : height}px"><div class="time-head">Uhrzeit</div>${columns.map(c => `<button class="day-head ${weekendClass(c.date)} ${c.date === today() ? 'is-today' : ''} ${c.calendar ? calendarClass(c.calendar) : ''}"${subscriptionStyleAttr(c.calendar)} data-action="day" data-id="${c.date}" aria-label="${esc(c.name || label(c.date, { weekday: 'long' }))}, ${label(c.date, { day: 'numeric', month: 'long' })}"><span>${esc(c.name || label(c.date, { weekday: 'short' }).replace('.', ''))}</span><strong>${label(c.date, { day: '2-digit' })}</strong>${!c.calendar||c.calendar==='family'?wasteCalendarBadges(c.date):''}${c.date === today() ? '<i>Heute</i>' : ''}</button>`).join('')}${allDay ? `<div class="all-day-label">Ganztägig</div>${columns.map(c => `<div class="all-day-cell ${weekendClass(c.date)} ${c.date === today() ? 'is-today' : ''}">${events(c.date, c.calendar).filter(e => e.allDay).map(e => `<button class="all-day-event ${calendarClass(e.calendar)}"${subscriptionStyleAttr(e.calendar)} data-action="event" data-id="${esc(e.id)}">${esc(e.title)}</button>`).join('')}</div>`).join('')}` : ''}<div class="time-axis">${Array.from({ length: hours }, (_, i) => `<time style="top:${i / hours * 100}%">${String(i + from).padStart(2, '0')}:00</time>`).join('')}</div>${columns.map(c => `<div class="day-column ${weekendClass(c.date)} ${c.date === today() ? 'is-today' : ''}" data-date="${c.date}" data-calendar="${c.calendar || 'family'}">${layoutEvents(events(c.date, c.calendar))}${nowLine(c.date)}</div>`).join('')}</div>`;
+  return `<div class="time-grid ${state.mode === 'day' ? 'day' : 'week'} ${dynamic ? 'dynamic-hours fixed-hours' : height ? 'fixed-hours' : ''} ${allDay.rows ? 'has-all-day' : ''}" data-scroll-key="${key}" data-hours="${hours}" data-from="${from}" data-to="${to}" data-max-height="${maxHeight}" style="--columns:${columns.length};--hours:${hours};--hour-height:${dynamic ? 0 : height}px"><div class="time-head">Uhrzeit</div>${columns.map(c => `<button class="day-head ${weekendClass(c.date)} ${c.date === today() ? 'is-today' : ''} ${c.calendar ? calendarClass(c.calendar) : ''}"${subscriptionStyleAttr(c.calendar)} data-action="day" data-id="${c.date}" aria-label="${esc(c.name || label(c.date, { weekday: 'long' }))}, ${label(c.date, { day: 'numeric', month: 'long' })}"><span>${esc(c.name || label(c.date, { weekday: 'short' }).replace('.', ''))}</span><strong>${label(c.date, { day: '2-digit' })}</strong>${!c.calendar||c.calendar==='family'?wasteCalendarBadges(c.date):''}${c.date === today() ? '<i>Heute</i>' : ''}</button>`).join('')}${allDayStrip(columns, allDay)}<div class="time-axis">${Array.from({ length: hours }, (_, i) => `<time style="top:${i / hours * 100}%">${String(i + from).padStart(2, '0')}:00</time>`).join('')}</div>${columns.map((c, i) => `<div class="day-column ${weekendClass(c.date)} ${c.date === today() ? 'is-today' : ''}" data-date="${c.date}" data-calendar="${c.calendar || 'family'}">${layoutEvents(dayEvents[i])}${nowLine(c.date)}</div>`).join('')}</div>`;
 }
 function gridHours() {
   const hour = Math.floor(mins(timeNow()) / 60);
@@ -138,10 +151,18 @@ function nowLine(d) { const m = mins(timeNow()), { from, to } = gridHours(); ret
 function monthGrid() {
   const first = state.date.slice(0, 8) + '01', start = week(first)[0];
   const last = shift(monthShift(first, 1), -1), count = ((dateObj(week(last)[6]) - dateObj(start)) / 86400000) + 1, preview = count === 42 ? 2 : 3;
-  return `<div class="month-weekdays">${['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'].map((n, i) => `<span class="${i >= 5 ? 'is-weekend' : ''}">${n}</span>`).join('')}</div><div class="month-grid" style="--weeks:${count / 7}">${Array.from({ length: count }, (_, i) => {
-    const d = shift(start, i), list = events(d);
-    return `<div class="month-cell ${weekendClass(d)} ${d.slice(0, 7) !== state.date.slice(0, 7) ? 'outside' : ''} ${d === today() ? 'is-today' : ''}"><button class="month-day" data-action="day" data-id="${d}" aria-label="${label(d, { weekday: 'long', day: 'numeric', month: 'long' })}, ${list.length} Termine"><span class="month-date-row"><span class="month-date">${Number(d.slice(-2))}</span>${wasteCalendarBadges(d)}</span><span class="month-events">${list.slice(0, preview).map(e => `<span class="month-event ${calendarClass(e.calendar)}"${subscriptionStyleAttr(e.calendar)}><i class="dot"></i><time>${e.allDay ? 'Ganzt.' : e.time}</time><span>${esc(e.title)}</span></span>`).join('')}${list.length > preview ? `<span class="more-events">+${list.length - preview} weitere</span>` : ''}</span></button></div>`;
-  }).join('')}</div>`;
+  const weeks = Array.from({ length: count / 7 }, (_, i) => monthWeek(week(shift(start, i * 7)), preview));
+  return `<div class="month-weekdays">${['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'].map((n, i) => `<span class="${i >= 5 ? 'is-weekend' : ''}">${n}</span>`).join('')}</div><div class="month-grid">${weeks.join('')}</div>`;
+}
+function monthWeek(dates, preview) {
+  const lists = dates.map(d => events(d));
+  const spansMonth = e => isMultiDay(e) && e.occurrenceId;
+  const { segments, rows } = allDayLayout(lists.map(list => list.filter(spansMonth)));
+  const cells = dates.map((d, i) => {
+    const list = lists[i].filter(e => !spansMonth(e));
+    return `<div class="month-cell ${weekendClass(d)} ${d.slice(0, 7) !== state.date.slice(0, 7) ? 'outside' : ''} ${d === today() ? 'is-today' : ''}"><button class="month-day" data-action="day" data-id="${d}" aria-label="${label(d, { weekday: 'long', day: 'numeric', month: 'long' })}, ${lists[i].length} Termine"><span class="month-date-row"><span class="month-date">${Number(d.slice(-2))}</span>${wasteCalendarBadges(d)}</span><span class="month-events">${list.slice(0, preview).map(e => `<span class="month-event ${calendarClass(e.calendar)}${e.allDay ? ' is-all-day' : ''}"${subscriptionStyleAttr(e.calendar)}><i class="dot"></i><time>${e.allDay ? 'Ganzt.' : e.time}</time><span>${esc(e.title)}</span></span>`).join('')}${list.length > preview ? `<span class="more-events">+${list.length - preview} weitere</span>` : ''}</span></button></div>`;
+  }).join('');
+  return `<div class="month-week" style="--all-day-rows:${rows}">${cells}${rows ? `<div class="month-spans">${segments.map(allDayButton).join('')}</div>` : ''}</div>`;
 }
 function notes() {
   const tasks = data().tasks.filter(t => !t.done);

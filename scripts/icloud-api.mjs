@@ -82,7 +82,8 @@ export function createICloudApi({ fetchImpl = globalThis.fetch, connectionStore 
                 const { originalComponent, recurrenceTime, uid, recurrence, invitation, ...display } = event;
                 if (revision === activeRevision) references.set(id, { url: resource.url, uid, recurrence, recurrenceTime, recurring: event.recurring, calendar: person, sourceId: source.id });
                 const managed=Boolean(wasteEventIdentity(originalComponent));
-                return { ...display, id, calendar: person, source: 'icloud', version: resource.etag, readOnly: managed || invitation || !source.canEdit, canDelete: !managed && !invitation && (event.recurring ? source.canEdit : source.canDelete), invitation, ...(managed?{managedBy:'waste'}:{}) };
+                const occurrenceId = event.allDay ? 'icloud-occurrence-' + token(JSON.stringify([person, resource.url, uid, recurrence])) : undefined;
+                return { ...display, id, occurrenceId, calendar: person, source: 'icloud', version: resource.etag, readOnly: managed || invitation || !source.canEdit, canDelete: !managed && !invitation && (event.recurring ? source.canEdit : source.canDelete), invitation, ...(managed?{managedBy:'waste'}:{}) };
               }));
             }));
             if (revision !== activeRevision || current !== account) throw new CalendarError('Die Kalenderzuordnung wurde geändert. Bitte erneut laden.', 409);

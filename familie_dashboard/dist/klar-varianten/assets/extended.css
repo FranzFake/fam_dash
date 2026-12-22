@@ -98,9 +98,12 @@ dialog:has([data-weather-radar]) { width:min(960px,calc(100vw - 32px)); }
 .time-grid>.day-head.is-weekend.is-today,.day-column.is-weekend.is-today,.all-day-cell.is-weekend.is-today,.month-cell.is-weekend.is-today { background-color:color-mix(in srgb,var(--weekend-bg) 70%,var(--soft)); }
 .time-grid>.time-head { left:0; z-index:14; }
 .time-grid>.time-axis { position:sticky; left:0; z-index:9; }
-.all-day-label,.all-day-cell { position:sticky; top:59px; z-index:11; max-height:110px; overflow:auto; border-bottom:1px solid var(--line); background:var(--panel); }
-.all-day-label { left:0; z-index:13; font-size:9px; color:var(--muted); padding:12px 3px; }
-.all-day-cell { border-left:1px solid var(--line); padding:4px; }
+.calendar-card { --all-day-event-height:15px; --all-day-row-height:calc(var(--all-day-event-height) + 4px); }
+.all-day-label,.all-day-strip { position:sticky; top:59px; z-index:11; border-bottom:1px solid var(--line); background:var(--panel); }
+.all-day-label { grid-area:2 / 1; left:0; z-index:13; font-size:9px; line-height:var(--all-day-row-height); color:var(--muted); padding:0 3px; }
+.all-day-strip { grid-area:2 / 2 / 3 / -1; display:grid; grid-template-columns:repeat(var(--columns),minmax(0,1fr)); grid-template-rows:repeat(var(--all-day-rows),var(--all-day-row-height)); max-height:110px; overflow:auto; scrollbar-width:none; }
+.all-day-cell { grid-row:1 / -1; border-right:1px solid var(--line); }
+.all-day-cell.is-today:not(.is-weekend) { background:var(--soft); }
 .calendar-settings { border:0; border-top:1px solid var(--line); padding:16px 0 0; margin:0; min-width:0; }
 .calendar-settings legend { font-size:14px; font-weight:650; padding:0 10px 0 0; }
 .calendar-settings .hint { margin-top:12px; }
@@ -112,6 +115,16 @@ dialog:has([data-weather-radar]) { width:min(960px,calc(100vw - 32px)); }
 .all-day-event { display:block; width:100%; min-height:30px; padding:5px 7px; border:0; border-radius:5px; color:var(--family); background:var(--family-bg); font-size:10px; text-align:left; margin:2px 0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .all-day-event.oskar { color:var(--oskar); background:var(--oskar-bg); }
 .all-day-event.karl { color:var(--karl); background:var(--karl-bg); }
+.calendar-span { position:relative; display:flex; align-items:center; gap:4px; min-width:0; width:auto; min-height:0; height:var(--all-day-event-height); margin:2px 3px; padding:0 7px; font-weight:600; line-height:1; }
+.calendar-span span { min-width:0; overflow:hidden; text-overflow:ellipsis; }
+.calendar-span.continues-before { margin-left:0; border-top-left-radius:0; border-bottom-left-radius:0; }
+.calendar-span.continues-after { margin-right:0; border-top-right-radius:0; border-bottom-right-radius:0; }
+.calendar-span.continues-before::before { content:'‹'; }
+.calendar-span.continues-after::after { content:'›'; margin-left:auto; }
+.month-spans { position:absolute; inset:37px 0 auto; display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); grid-auto-rows:var(--all-day-row-height); pointer-events:none; }
+.month-spans .calendar-span { pointer-events:auto; }
+.month-week .month-events { padding-top:calc(var(--all-day-rows) * var(--all-day-row-height)); }
+.month-event.is-all-day { min-height:0; height:var(--all-day-event-height); padding-block:0; line-height:1; }
 .icloud-intro { display:flex; gap:15px; align-items:center; background:var(--soft); padding:17px; border-radius:10px; color:var(--accent); margin-bottom:18px; }
 .icloud-intro>.icon { width:30px; height:30px; }
 .icloud-intro p { color:var(--muted); font-size:12px; margin-top:5px; }

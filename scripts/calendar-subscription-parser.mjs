@@ -8,6 +8,7 @@ parentPort.postMessage(sources.map(({ id, ics }) => {
     if (expanded.length > 1000) throw Error();
     const events = expanded.map(event => ({
       id: JSON.stringify(['ics', id, event.uid, event.recurrence, event.date]),
+      occurrenceId: event.allDay ? JSON.stringify(['ics', id, event.uid, event.recurrence]) : undefined,
       date: event.date, time: event.time, end: event.end, allDay: event.allDay,
       startDate: event.startDate, startTime: event.startTime,
       endDate: event.endDate, endTime: event.endTime,

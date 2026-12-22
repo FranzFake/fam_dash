@@ -10,7 +10,7 @@ export function sizeDynamicCalendar(scroller = document.querySelector('.calendar
   const grid = scroller?.querySelector('.dynamic-hours'), column = grid?.querySelector('.day-column');
   if (!column) return null;
   const header = grid.querySelector('.day-head').getBoundingClientRect().height;
-  const allDay = grid.querySelector('.all-day-cell')?.getBoundingClientRect().height || 0;
+  const allDay = grid.querySelector('.all-day-strip')?.getBoundingClientRect().height || 0;
   const margin = parseFloat(getComputedStyle(column).marginBottom) || 0;
   const from = Number(grid.dataset.from), to = Number(grid.dataset.to);
   const layout = dynamicCalendarLayout({
@@ -35,7 +35,7 @@ export function followCalendarNow(force = false) {
   if (!line) return; // Other dates and the monthly view retain their normal scroll position.
   const viewport = scroller.getBoundingClientRect();
   const header = scroller.querySelector('.day-head')?.getBoundingClientRect().height || 0;
-  const allDay = scroller.querySelector('.all-day-cell')?.getBoundingClientRect().height || 0;
+  const allDay = scroller.querySelector('.all-day-strip')?.getBoundingClientRect().height || 0;
   const contentY = line.getBoundingClientRect().top - viewport.top + scroller.scrollTop;
   const target = Math.max(0, Math.min(scroller.scrollHeight - scroller.clientHeight, dynamic ? dynamic.scrollTop : contentY - header - allDay - 26));
   scroller.scrollTop = target;
@@ -53,7 +53,7 @@ export function watchCalendarScroll(force = false) {
     observer.observe(scroller);
     const dynamic = scroller.querySelector('.dynamic-hours');
     if (dynamic) observer.observe(dynamic);
-    for (const element of scroller.querySelectorAll('.day-head,.all-day-cell')) observer.observe(element);
+    for (const element of scroller.querySelectorAll('.day-head,.all-day-strip')) observer.observe(element);
   }
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) followCalendarNow(); });
