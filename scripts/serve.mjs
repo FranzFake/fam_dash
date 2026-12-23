@@ -15,6 +15,9 @@ import { createDisplayControlApi } from './display-control-api.mjs';
 import { openConnectionStore } from './connection-store.mjs';
 import { createPhotoNotifications } from './photo-notifications.mjs';
 import { createCalendarSubscriptionsApi } from './calendar-subscriptions-api.mjs';
+import { createCamerasApi } from './cameras-api.mjs';
+import { withDashboardVersion } from './dashboard-version.mjs';
+import { createHaShoppingApi } from './ha-shopping-api.mjs';
 
 try { loadServerEnvironment(); }
 catch (error) { console.error(error.message); process.exit(1); }
@@ -30,9 +33,11 @@ const googleRoutes = createGoogleRoutesApi();
 const googleTiles = createGoogleTilesApi();
 const appSettings = createAppSettingsApi({connectionStore});
 const organizer = createOrganizerApi({connectionStore});
+const shopping = createHaShoppingApi({connectionStore,authorizeSettings:organizer.authorizeSettings});
 const webuntis = createWebUntisApi({connectionStore, authorizeSettings: organizer.authorizeSettings});
 const subscriptions = createCalendarSubscriptionsApi({ connectionStore, authorizeSettings: organizer.authorizeSettings });
 const display = createDisplayControlApi({connectionStore,authorizeSettings:organizer.authorizeSettings,revokeSettings:organizer.revokeSettings});
+const cameras = createCamerasApi({connectionStore,authorizeSettings:organizer.authorizeSettings,isLocked:display.isLocked});
 const notifications = createPhotoNotifications({connectionStore,authorizeSettings:organizer.authorizeSettings,isLocked:display.isLocked});
 const waste = createWasteApi({connectionStore,authorizeSettings:organizer.authorizeSettings,calendar:icloud});
 const server = http.createServer(async (req, res) => {
@@ -47,8 +52,10 @@ const server = http.createServer(async (req, res) => {
     }
     if (await display(req,res,url)) return;
     if (await notifications(req,res,url)) return;
+    if (await cameras(req,res,url)) return;
     if (await appSettings(req, res, url)) return;
     if (await organizer(req, res, url)) return;
+    if (await shopping(req, res, url)) return;
     if (await subscriptions(req, res, url)) return;
     if (await waste(req, res, url)) return;
     if (await webuntis(req, res, url)) return;
@@ -67,12 +74,15 @@ const server = http.createServer(async (req, res) => {
       if (!url.pathname.endsWith('/')) { res.writeHead(302, { Location: url.pathname + '/' + url.search }); return res.end(); }
       file = path.join(file, 'index.html');
     } else if (!info.isFile()) { res.writeHead(404); return res.end(); }
-    res.writeHead(200, { 'Content-Type': types[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-store' });
-    res.end(await readFile(file));
+    const extension = path.extname(file);
+    const content = extension === '.html' ? withDashboardVersion(await readFile(file, 'utf8')) : await readFile(file);
+    res.writeHead(200, { 'Content-Type': types[extension] || 'application/octet-stream', 'Cache-Control': 'no-store' });
+    res.end(content);
   } catch { res.writeHead(404); res.end('Nicht gefunden'); }
 });
 let monitorTimer;
 const refreshConnections = () => {
+  void organizer.reconnect();
   void display.reconnect();
   void icloud.reconnect();
   void webuntis.reconnect();

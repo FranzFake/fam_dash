@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="de" style="background-color:#10151e;color:#dbe3ef;color-scheme:dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="color-scheme" content="dark">
+  <script data-appearance-boot>// Inlined in every HTML entry point so restoration never waits for a request.
+(() => {
+  const root = document.documentElement;
+  // Cover all content before any app module runs. Only the server can release
+  // this gate; device caches never decide whether the dashboard is unlocked.
+  if (!root.hasAttribute('data-dashboard-host')) {
+    root.dataset.displayLock = 'pending';
+    const lockStyle = document.createElement('style');
+    lockStyle.textContent = 'html[data-display-lock="pending"],html[data-display-lock="pending"] body{background:var(--display-pending-canvas,#10151e)!important}html[data-display-lock="locked"],html[data-display-lock="locked"] body{background:#000!important;color-scheme:dark!important}html[data-display-lock] body>:not(#display-lock){visibility:hidden!important}';
+    document.head.append(lockStyle);
+  }
+  let theme = 'day', palette;
+  try { theme = JSON.parse(localStorage.getItem('family-dashboard:klar-appearance:v1'))?.theme === 'night' ? 'night' : 'day'; } catch {}
+  try { palette = JSON.parse(localStorage.getItem('family-dashboard:appearance-palette:v1')); } catch {}
+  const color = value => typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value);
+  if (palette && typeof palette === 'object') for (const [name, value] of Object.entries(palette)) {
+    if (/^[a-z][a-z-]{0,30}$/.test(name) && color(value)) root.style.setProperty('--night-' + name, value);
+  }
+  const background = theme === 'night' ? color(palette?.canvas) ? palette.canvas : '#10151e' : '#f2f4f8';
+  const foreground = theme === 'night' ? color(palette?.ink) ? palette.ink : '#dbe3ef' : '#202c3d';
+  root.style.setProperty('--display-pending-canvas',background);
+  root.dataset.appearance = root.dataset.selectedTheme = theme;
+  root.dataset.appearanceBoot = '';
+  // Redirect pages also need a canvas, even though they do not load stylesheets.
+  root.style.backgroundColor = background;
+  root.style.color = foreground;
+  root.style.colorScheme = theme === 'night' ? 'dark' : 'light';
+  const meta = document.createElement('meta');
+  meta.name = 'theme-color'; meta.content = background; document.head.append(meta);
+  const scheme = document.querySelector('meta[name="color-scheme"]');
+  if (scheme) scheme.content = theme === 'night' ? 'dark' : 'light';
+  // Match the persistent embedding element to the app during navigation.
+  // Browser-owned blank surfaces still need a matching WebView setting.
+  try {
+    const frame = window.frameElement;
+    if (frame) { frame.style.backgroundColor = background; frame.style.colorScheme = root.style.colorScheme; }
+  } catch { /* A cross-origin host remains responsible for its own surface. */ }
+})();</script>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Familie">
+  <title>Familie · iPhone</title>
+  <link rel="icon" href="./assets/iphone-icon.png" type="image/png">
+  <link rel="apple-touch-icon" href="./assets/iphone-icon.png">
+  <link rel="stylesheet" href="./assets/styles.css">
+  <link rel="stylesheet" href="./assets/iphone.css">
+</head>
+<body>
+  <div id="app" class="mobile-app">
+    <header class="mobile-brand"><span id="mobile-logo" aria-hidden="true"></span><p>Familien-Dashboard</p></header>
+    <main class="mobile-content">
+      <div class="mobile-status" id="mobile-status" hidden>
+        <p role="status" id="mobile-status-text"></p>
+        <button type="button" id="mobile-refresh">Neu laden</button>
+      </div>
+      <section id="mobile-notices" aria-labelledby="notes-title">
+        <header class="mobile-heading">
+          <h1 id="notes-title">Hinweise</h1>
+          <p>Nachrichten für euer Wanddisplay.</p>
+        </header>
+        <button class="mobile-compose primary" type="button" data-action="add-note">Hinweis schreiben</button>
+        <h2 class="mobile-list-heading">Am Dashboard</h2>
+        <div class="mobile-notes" id="mobile-notes"></div>
+      </section>
+      <section id="mobile-shopping" aria-labelledby="shopping-title" hidden>
+        <header class="mobile-heading">
+          <h1 id="shopping-title">Einkauf</h1>
+          <p>Die gemeinsame Liste für unterwegs.</p>
+        </header>
+        <div id="mobile-ha-shopping"></div>
+        <div id="mobile-local-shopping" hidden>
+          <div id="mobile-single-list">
+            <label class="mobile-picker">Einkaufsliste<select id="mobile-list"></select></label>
+            <button class="primary mobile-add-article" type="button" data-action="mobile-add-article">Artikel hinzufügen</button>
+          </div>
+          <p class="mobile-error" id="mobile-shopping-error" role="alert" hidden></p>
+          <div id="mobile-lists" class="mobile-lists"></div>
+        </div>
+      </section>
+      <section id="mobile-settings" aria-labelledby="settings-title" hidden>
+        <header class="mobile-heading">
+          <h1 id="settings-title">Einstellungen</h1>
+          <p>Darstellung und Aufbewahrung der Einkaufslisten.</p>
+        </header>
+        <form id="mobile-shopping-settings">
+          <fieldset class="mobile-view-options">
+            <legend>Einkaufsansicht</legend>
+            <label>
+              <input type="radio" name="view" value="categories">
+              <span><strong>Alle Listen</strong><small>Alle Kategorien mit ihren Artikeln untereinander.</small></span>
+            </label>
+            <label>
+              <input type="radio" name="view" value="lists" checked>
+              <span><strong>Eine Liste auswählen</strong><small>Nur die ausgewählte Einkaufsliste anzeigen.</small></span>
+            </label>
+            <label>
+              <input type="radio" name="view" value="market">
+              <span><strong>Marktmodus</strong><small>Eine Liste mit größerer Schrift und großen Flächen zum Abhaken.</small></span>
+            </label>
+          </fieldset>
+          <label class="mobile-setting-toggle">
+            <input type="checkbox" name="completed" checked>
+            <span><strong>Erledigte Artikel anzeigen</strong><small>Erledigte Artikel stehen in einem aufklappbaren Bereich.</small></span>
+          </label>
+          <p id="mobile-settings-feedback" class="hint" role="status"></p>
+        </form>
+        <section class="mobile-order" id="mobile-local-order" aria-labelledby="mobile-order-heading">
+          <h2 id="mobile-order-heading">Listen sortieren</h2>
+          <p class="hint">Mit den Pfeilen legst du die Reihenfolge auf diesem Gerät fest.</p>
+          <ol class="mobile-order-list" id="mobile-order-list"></ol>
+        </section>
+        <section class="mobile-retention" id="mobile-local-retention" aria-labelledby="mobile-retention-heading">
+          <h2 id="mobile-retention-heading">Aufbewahrung</h2>
+          <p id="mobile-retention-state"></p>
+          <p class="hint">Gilt für alle Einkaufslisten am iPhone und am Wanddashboard.</p>
+          <button type="button" data-action="mobile-retention">Aufbewahrung ändern</button>
+        </section>
+        <section class="mobile-order" aria-labelledby="mobile-ha-settings-heading">
+          <h2 id="mobile-ha-settings-heading">Home Assistant und Alexa</h2>
+          <div id="mobile-ha-settings"></div>
+        </section>
+      </section>
+    </main>
+    <nav class="mobile-nav" aria-label="iPhone-Menü">
+      <a href="#hinweise" aria-current="page">Hinweise</a>
+      <a href="#einkauf">Einkauf</a>
+      <a href="#einstellungen">Einstellungen</a>
+    </nav>
+  </div>
+  <template id="mobile-list-panel">
+    <section class="mobile-list-panel">
+      <header class="mobile-list-heading">
+        <div>
+          <h2 class="mobile-category-title"></h2>
+          <p class="mobile-open-heading"></p>
+        </div>
+        <button class="mobile-panel-add" type="button" data-action="mobile-add-article">Artikel</button>
+      </header>
+      <div class="mobile-open"></div>
+      <details class="mobile-completed" hidden>
+        <summary>Erledigt</summary>
+        <div class="mobile-done"></div>
+      </details>
+    </section>
+  </template>
+  <dialog id="modal" aria-labelledby="dialog-title"></dialog>
+  <div id="toast" role="status"></div>
+  <script type="module" src="./assets/iphone.js"></script>
+</body>
+</html>

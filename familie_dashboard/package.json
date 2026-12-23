@@ -1,6 +1,6 @@
 {
   "name": "familien-dashboard",
-  "version": "1.3.3",
+  "version": "1.4.0",
   "private": true,
   "type": "module",
   "description": "Familien-Dashboard mit Kalendern, Wetterdiagramm, Stundenplänen, Notizen, Aufgaben und Einkaufslisten.",
@@ -11,10 +11,12 @@
     "build:mockup": "node scripts/build-mockup.mjs",
     "package:ha": "node scripts/package-ha.mjs",
     "check:secrets": "node scripts/check-repository-secrets.mjs",
+    "test:ha-shopping": "node --test scripts/ha-shopping.test.mjs",
     "test": "node --test scripts/waste.test.mjs scripts/organizer.test.mjs scripts/note-editor.test.mjs scripts/app-settings.test.mjs scripts/icloud-api.test.mjs scripts/webuntis-api.test.mjs scripts/webuntis-monitor.test.mjs scripts/school-events.test.mjs scripts/transit-api.test.mjs scripts/event-route.test.mjs scripts/google-routes-api.test.mjs scripts/google-tiles-api.test.mjs scripts/server-secrets.test.mjs scripts/rewards.test.mjs scripts/calendar-colors.test.mjs scripts/calendar-layout.test.mjs scripts/household-colors.test.mjs scripts/subject-colors.test.mjs scripts/ha-server.test.mjs scripts/persistent-connections.test.mjs scripts/ha-package.test.mjs scripts/weather.test.mjs scripts/rain-radar.test.mjs scripts/appearance.test.mjs scripts/display-control.test.mjs scripts/direct-access.test.mjs scripts/page-navigation.test.mjs scripts/native-apps.test.mjs scripts/photo-notifications.test.mjs"
   },
   "dependencies": {
     "fast-xml-parser": "^5.12.1",
+    "hls.js": "1.7.5",
     "ical.js": "^2.2.1",
     "leaflet": "^1.9.4"
   }

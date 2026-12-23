@@ -1,4 +1,4 @@
-const pages = new Set(['index.html','stundenplaene.html','notizen.html','aufgaben.html','belohnungen.html','einkauf.html','apps.html','einstellungen.html','unterwegs.html','fahrt.html']);
+const pages = new Set(['index.html','stundenplaene.html','notizen.html','aufgaben.html','belohnungen.html','einkauf.html','kamera.html','apps.html','einstellungen.html','unterwegs.html','fahrt.html']);
 export function dashboardPage(value,base = import.meta.url) {
   try {
     const directory=new URL('../',base),url=new URL(value,directory);

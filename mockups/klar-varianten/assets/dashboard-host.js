@@ -1,8 +1,10 @@
 import { dashboardPage } from './page-navigation.js';
 import { initPhotoNotifications } from './photo-notifications.js';
+import { onFullyScreenWake } from './screen-wake.js';
 
 const root=document.documentElement,status=document.getElementById('page-load-status');
-let active=null,pending=null,sequence=0;
+const calendarPage=dashboardPage('./index.html');
+let active=null,pending=null,sequence=0,calendarOnWake=false;
 initPhotoNotifications({canShow:()=>!!active && !active.frame.contentDocument?.documentElement.hasAttribute('data-display-lock')});
 const requestedPage=()=>{const params=new URLSearchParams(location.search);return dashboardPage(params.get('page') || './index.html'+location.search+location.hash) || dashboardPage('./index.html');};
 function hostUrl(page) {const url=new URL(location.href);url.search='';url.searchParams.set('page',page.pathname.split('/').at(-1)+page.search+page.hash);url.hash='';return url;}
@@ -35,6 +37,15 @@ function visit(value,{replace=false,fromHistory=false}={}) {
 function check() {
   if(document.hidden) return;
   if(active) appearance(active.frame);
+  const activeDoc=active?.frame.contentDocument;
+  if(calendarOnWake && activeDoc?.querySelector('#app')?.childElementCount && !activeDoc.documentElement.hasAttribute('data-display-lock')) {
+    calendarOnWake=false;
+    if(active.page.pathname === calendarPage.pathname) {
+      if(pending && pending.page.pathname !== calendarPage.pathname) cancelPending();
+    } else if(pending?.page.pathname !== calendarPage.pathname) {
+      visit(calendarPage,{replace:true});
+    }
+  }
   if(!pending) return;
   const entry=pending,doc=entry.frame.contentDocument;
   if(!doc?.documentElement || doc.URL === 'about:blank') return;
@@ -62,5 +73,6 @@ window.addEventListener('message',event=>{
 });
 status.querySelector('button').addEventListener('click',()=>{const target=pending?.page || active?.page || './index.html';cancelPending();visit(target,{replace:true});});
 window.addEventListener('popstate',()=>visit(requestedPage(),{fromHistory:true}));
+onFullyScreenWake(()=>{calendarOnWake=true;check();});
 setInterval(check,50);
 visit(requestedPage(),{replace:true});

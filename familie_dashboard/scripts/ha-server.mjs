@@ -14,6 +14,8 @@ import { randomUUID } from 'node:crypto';
 import { createDirectAccess } from './direct-access.mjs';
 import { createPhotoNotifications } from './photo-notifications.mjs';
 import { createCalendarSubscriptionsApi } from './calendar-subscriptions-api.mjs';
+import { createCamerasApi } from './cameras-api.mjs';
+import { createHaShoppingApi } from './ha-shopping-api.mjs';
 
 const base = '/local/familie/';
 const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.svg': 'image/svg+xml', '.txt': 'text/plain; charset=utf-8' };
@@ -26,10 +28,17 @@ export function addonOptions(value) {
   }
   if (value.direct_access_password !== undefined && (typeof value.direct_access_password !== 'string' || value.direct_access_password.length > 256 || /[\r\n\0]/.test(value.direct_access_password))) throw Error('Direktzugriff-Konfiguration prüfen.');
   if (value.direct_access_password !== undefined) options.direct_access_password = value.direct_access_password;
+  if (value.direct_access_https_origin) {
+    try {
+      const url = new URL(value.direct_access_https_origin);
+      if (url.protocol !== 'https:' || url.origin !== value.direct_access_https_origin) throw Error();
+      options.direct_access_https_origin = url.origin;
+    } catch {throw Error('Externe Dashboard-Adresse als HTTPS-Ursprung ohne Pfad eintragen.');}
+  }
   return options;
 }
 
-export async function createHaServer({ root, options = {}, supervisorIp, fetchImpl = globalThis.fetch, connectionStore = null, supervisorToken = process.env.SUPERVISOR_TOKEN || '' } = {}) {
+export async function createHaServer({ root, options = {}, supervisorIp, fetchImpl = globalThis.fetch, connectionStore = null, supervisorToken = process.env.SUPERVISOR_TOKEN || '', Socket } = {}) {
   const directory = await realpath(root), keys = addonOptions(options);
   const instance = randomUUID();
   const organizer=createOrganizerApi({connectionStore});
@@ -37,10 +46,12 @@ export async function createHaServer({ root, options = {}, supervisorIp, fetchIm
   const display=createDisplayControlApi({connectionStore,fetchImpl,supervisorToken,authorizeSettings:organizer.authorizeSettings,revokeSettings:organizer.revokeSettings});
   const notifications=createPhotoNotifications({connectionStore,fetchImpl,supervisorToken,authorizeSettings:organizer.authorizeSettings,isLocked:display.isLocked});
   const subscriptions = createCalendarSubscriptionsApi({ connectionStore, authorizeSettings: organizer.authorizeSettings });
-  const handlers = [display, notifications, createAppSettingsApi({ connectionStore }), organizer, subscriptions, createWasteApi({connectionStore,fetchImpl,authorizeSettings:organizer.authorizeSettings,calendar:icloud}), createWebUntisApi({ fetchImpl, connectionStore, authorizeSettings: organizer.authorizeSettings }), icloud,
+  const cameras = createCamerasApi({connectionStore,authorizeSettings:organizer.authorizeSettings,isLocked:display.isLocked});
+  const shopping = createHaShoppingApi({connectionStore,fetchImpl,supervisorToken,Socket,authorizeSettings:organizer.authorizeSettings,isLocked:display.isLocked});
+  const handlers = [display, notifications, cameras, shopping, createAppSettingsApi({ connectionStore }), organizer, subscriptions, createWasteApi({connectionStore,fetchImpl,authorizeSettings:organizer.authorizeSettings,calendar:icloud}), createWebUntisApi({ fetchImpl, connectionStore, authorizeSettings: organizer.authorizeSettings }), icloud,
     createGoogleTilesApi({ fetchImpl, apiKey: keys.google_tiles_key || keys.google_routes_key }),
     createGoogleRoutesApi({ fetchImpl, apiKey: keys.google_routes_key })];
-  const directAccess = createDirectAccess({password:keys.direct_access_password,connectionStore});
+  const directAccess = createDirectAccess({password:keys.direct_access_password,httpsOrigin:keys.direct_access_https_origin,connectionStore});
   const handleRequest = direct => async (req, res) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'same-origin');
@@ -91,6 +102,6 @@ export async function createHaServer({ root, options = {}, supervisorIp, fetchIm
   const reconnect = () => Promise.all(handlers.filter(h => h.reconnect).map(h => h.reconnect()));
   let timer;
   server.once('listening', () => { void reconnect(); timer = setInterval(() => { void reconnect(); }, 15000); timer.unref(); });
-  server.once('close', () => { clearInterval(timer); notifications.close(); });
+  server.once('close', () => { clearInterval(timer); notifications.close();shopping.close(); });
   return server;
 }

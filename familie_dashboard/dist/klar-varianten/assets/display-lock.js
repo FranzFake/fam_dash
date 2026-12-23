@@ -1,14 +1,23 @@
 import { displayRequest } from './data/display-api.js';
 import { icon } from './icons.js';
-import { navigateApp } from './page-navigation.js';
+import { dashboardPage, navigateApp } from './page-navigation.js';
+import { onFullyScreenWake } from './screen-wake.js';
 
 // This module has no dependency on app data. Its initial gate runs before the
 // store and every page that imports the store can read or render family data.
 const root = document.documentElement;
 let dialog, keypadVisible = false, digits = '', submitting = false, lastState = null, checking = null, readyResolve;
 const ready = new Promise(resolve => {readyResolve = resolve;});
-let booting = true, suspended = false;
+let booting = true, suspended = false, calendarOnWake = false;
 let generation = 0;
+function showCalendarOnWake() {
+  if (!calendarOnWake || suspended || document.hidden || root.hasAttribute('data-display-lock')) return false;
+  calendarOnWake = false;
+  const calendar = dashboardPage('./index.html');
+  if (!calendar || [calendar.pathname, new URL('./',calendar).pathname].includes(location.pathname)) return false;
+  location.replace(calendar.href);
+  return true;
+}
 function mount() {
   if (dialog?.isConnected) return;
   dialog = document.createElement('dialog');dialog.id = 'display-lock';
@@ -62,7 +71,7 @@ function setState(state, {announce = false} = {}) {
     const needsReload = wasLocked && !booting;
     reveal();lastState = state;
     // On another display the successful unlock must also discard stale forms.
-    if (needsReload && root.dataset.displayLock === undefined) location.reload();
+    if (!showCalendarOnWake() && needsReload && root.dataset.displayLock === undefined) location.reload();
   }
 }
 async function refresh(cover = false) {
@@ -130,5 +139,10 @@ new MutationObserver(() => {
   document.querySelectorAll('dialog[open]:not(#display-lock)').forEach(d => d.close());
   if (dialog?.isConnected && !dialog.open) dialog.showModal();
 }).observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['open']});
-obscure();void refresh();
+obscure();
+// The host handles screen events once for all of its page frames.
+if (!(window.parent !== window && window.frameElement?.hasAttribute('data-dashboard-page'))) {
+  onFullyScreenWake(() => {calendarOnWake = true;showCalendarOnWake();});
+}
+void refresh();
 await ready;

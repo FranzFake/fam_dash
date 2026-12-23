@@ -4,6 +4,10 @@
 .settings-tabs .icon{width:19px;height:19px}
 .settings-panel-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;align-items:start}
 .settings-panel-grid>.settings-panel{grid-column:auto;grid-row:auto}
+#camera-settings{grid-column:1/-1}
+.camera-settings-fields{min-width:0;border:0;padding:0;margin:0}
+.camera-settings-slot{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,1fr);gap:12px;margin-bottom:12px}
+@media(max-width:680px){.camera-settings-slot{grid-template-columns:1fr;gap:0}}
 .settings-panel-grid>.settings-calendar-access,.settings-panel-grid>.settings-school,.settings-panel-grid>.settings-icloud{grid-column:1/-1}
 .settings-panel-grid>.settings-icloud{grid-column:auto!important}
 .calendar-subscription-list { list-style:none; padding:0; margin:0 0 12px; }

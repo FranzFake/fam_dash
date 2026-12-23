@@ -1,5 +1,14 @@
 # Änderungen
 
+## 1.4.0
+
+- Eigene iPhone-Ansicht für Hinweise und Einkaufslisten. Bestätigte Hinweise zeigen Datum und Uhrzeit der Bestätigung am Wanddisplay.
+- Einkaufslisten aus Home Assistant und Alexa lassen sich auswählen, benennen, einfärben, sortieren, ein- und ausblenden und als Standard setzen. Änderungen werden automatisch zwischen Dashboard und Home Assistant abgeglichen.
+- Mengen, Gewichte, Volumen, Typen, Marken und weitere Angaben lassen sich direkt beim Hinzufügen eines Artikels eintragen. Die App merkt sich die Angaben als Vorschlag. Für lokale Listen lässt sich einstellen, wann erledigte Artikel automatisch gelöscht werden.
+- Neue Kameraansicht mit bis zu zwei gleich großen Livestreams und konfigurierbaren Adressen.
+- Das Wanddashboard zeigt die Versionsnummer unten links und wechselt nach dem Einschalten des Bildschirms zur Kalenderansicht.
+- Für den Zugriff über einen HTTPS-Tunnel direkt auf Port 8098 kann die externe Adresse in der Add-on-Konfiguration hinterlegt werden.
+
 ## 1.3.3
 
 - Ganztagestermine werden mit einer Höhe von 18 Pixeln dargestellt.

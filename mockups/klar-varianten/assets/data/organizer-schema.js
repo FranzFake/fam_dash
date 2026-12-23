@@ -11,6 +11,25 @@ const choice = (v, list) => { if (!list.includes(v)) throw invalid(); return v; 
 const dateTime = v => { if (v === '' || v === undefined) return ''; if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}T/.test(v) || !Number.isFinite(Date.parse(v))) throw invalid(); return new Date(v).toISOString(); };
 export const validDay = v => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && Number.isFinite(Date.parse(v)) && new Date(v + 'T12:00:00Z').toISOString().slice(0,10) === v;
 export const appToday = () => new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Berlin'}).format(new Date());
+export const shoppingAttributeKeys = ['weight','volume','type','brand','details'];
+export const maxShoppingPresets = 2000;
+export const shoppingNameKey = title => title.normalize('NFKC').trim().replace(/\s+/g,' ').toLocaleLowerCase('de-DE');
+export const validShoppingRetention = hours => Number.isSafeInteger(hours) && hours >= 0 && hours <= 8760;
+function shoppingAttributes(value = {}) {
+  if (!object(value)) throw invalid();
+  return Object.fromEntries(shoppingAttributeKeys.flatMap(key => {
+    const field = text(value[key] ?? '',key === 'details' ? 160 : 60).trim();
+    return field ? [[key,field]] : [];
+  }));
+}
+function shoppingPreset(v) {
+  if (!object(v)) throw invalid();
+  return {title:text(v.title,120,true),...validateShoppingDetails(v)};
+}
+export function validateShoppingDetails(value) {
+  if (!object(value)) throw invalid();
+  return {quantity:text(value.quantity ?? '',50).trim(),attributes:shoppingAttributes(value.attributes)};
+}
 export function validateRecord(kind, v) {
   if (!object(v) || !recordKey(v.id)) throw invalid();
   const common = {id:v.id};
@@ -27,7 +46,7 @@ export function validateRecord(kind, v) {
   if (kind === 'categories') return {...common,name:text(v.name,50,true),color:choice(v.color,['green','blue','orange','purple','pink']),icon:choice(v.icon,['shopping','drop','tools','home'])};
   if (kind === 'shopping') {
     if (!recordKey(v.category)) throw invalid();
-    return {...common,title:text(v.title,120,true),quantity:text(v.quantity || '',50),category:v.category,priority:boolean(v.priority ?? false),done:boolean(v.done)};
+    return {...common,...shoppingPreset(v),category:v.category,priority:boolean(v.priority ?? false),done:boolean(v.done),completedAt:v.done ? dateTime(v.completedAt) : ''};
   }
   throw invalid();
 }
@@ -46,7 +65,7 @@ export const defaultCategories = () => [
   {id:'drogerie',name:'Drogerie',color:'blue',icon:'drop'},
   {id:'baumarkt',name:'Baumarkt',color:'orange',icon:'tools'}
 ];
-export const emptyOrganizer = () => ({apiVersion:1,revision:0,data:{notes:[],tasks:[],activities:defaultActivities().map(a => ({...a,_version:1})),entries:[],shopping:[],categories:defaultCategories().map(c => ({...c,_version:1}))}});
+export const emptyOrganizer = () => ({apiVersion:1,revision:0,data:{notes:[],tasks:[],activities:defaultActivities().map(a => ({...a,_version:1})),entries:[],shopping:[],categories:defaultCategories().map(c => ({...c,_version:1})),shoppingPresets:[],shoppingRetentionHours:0}});
 export function validateOrganizer(v, versions = false) {
   if (!object(v)) throw invalid();
   const result = {};
@@ -67,6 +86,11 @@ export function validateOrganizer(v, versions = false) {
   }
   if (!result.activities.length || result.entries.some(e => !result.activities.some(a => a.id === e.activity))) throw invalid();
   if (!result.categories.length || result.shopping.some(i => !result.categories.some(c => c.id === i.category))) throw invalid();
+  const hours = v.shoppingRetentionHours ?? 0, presets = v.shoppingPresets ?? [];
+  if (!validShoppingRetention(hours) || !Array.isArray(presets) || presets.length > maxShoppingPresets) throw invalid();
+  result.shoppingRetentionHours = hours;
+  result.shoppingPresets = presets.map(shoppingPreset);
+  if (new Set(result.shoppingPresets.map(preset => shoppingNameKey(preset.title))).size !== result.shoppingPresets.length) throw invalid();
   return result;
 }
 export function organizerSnapshot(v) {

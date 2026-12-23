@@ -15,8 +15,9 @@ function loginPage(next,error = '') {
 // A separate listener: no forwarded Ingress headers are trusted on the LAN port.
 // Browser access is remembered with an opaque HttpOnly cookie; credentials and
 // persistent sessions remain in the encrypted add-on data directory.
-export function createDirectAccess({password = '',connectionStore,now = Date.now} = {}) {
+export function createDirectAccess({password = '',httpsOrigin = '',connectionStore,now = Date.now} = {}) {
   let queue = Promise.resolve();
+  const externalHost = httpsOrigin ? new URL(httpsOrigin).host : '';
   const serial = task => {const result=queue.then(task);queue=result.catch(()=>{});return result;};
   const passwordVersion = digest(password);
   const read = () => {
@@ -45,6 +46,8 @@ export function createDirectAccess({password = '',connectionStore,now = Date.now
     if (['cross-site','same-site'].includes(req.headers['sec-fetch-site']) && !browserNavigation) return reply(403,'Bitte das Dashboard direkt öffnen.');
     try {
       const url = new URL(req.url,'http://localhost');
+      const external = Boolean(externalHost && req.headers.host?.toLowerCase() === externalHost);
+      const expectedOrigin = external ? httpsOrigin : 'http://' + req.headers.host;
       if (url.pathname === '/' && ['GET','HEAD'].includes(req.method)) return redirect('/local/familie/'+url.search);
       if (url.pathname === '/login') {
         if (req.method === 'GET' || req.method === 'HEAD') {
@@ -52,7 +55,7 @@ export function createDirectAccess({password = '',connectionStore,now = Date.now
           return reply(200,loginPage(nextPath(url.searchParams.get('next'))),'text/html; charset=utf-8');
         }
         if (req.method !== 'POST') return reply(405,'Methode nicht erlaubt.');
-        if (req.headers.origin !== 'http://' + req.headers.host || !/^application\/x-www-form-urlencoded(?:;|$)/i.test(req.headers['content-type'] || '')) return reply(403,'Anfrage abgelehnt.');
+        if (req.headers.origin !== expectedOrigin || !/^application\/x-www-form-urlencoded(?:;|$)/i.test(req.headers['content-type'] || '')) return reply(403,'Anfrage abgelehnt.');
         const chunks=[];let size=0;
         for await (const chunk of req) {size+=chunk.length;if(size>4096)return reply(413,'Anfrage zu groß.');chunks.push(chunk);}
         const input = new URLSearchParams(Buffer.concat(chunks).toString('utf8')),next=nextPath(input.get('next'));
@@ -66,7 +69,7 @@ export function createDirectAccess({password = '',connectionStore,now = Date.now
           }
           const token=randomBytes(32).toString('hex');
           await connectionStore.set('direct-access',{...value,failures:0,blockedUntil:0,sessions:[...value.sessions.filter(s=>s.expires>now()).slice(-19),{hash:digest(token),expires:now()+TTL}]});
-          res.setHeader('Set-Cookie',`${COOKIE}=${token}; HttpOnly; SameSite=Strict; Path=/local/familie/; Max-Age=${TTL/1000}`);
+          res.setHeader('Set-Cookie',`${COOKIE}=${token}; HttpOnly; SameSite=Strict; Path=/local/familie/; Max-Age=${TTL/1000}${external ? '; Secure' : ''}`);
           return redirect(next);
         });
       }
@@ -75,7 +78,7 @@ export function createDirectAccess({password = '',connectionStore,now = Date.now
         if (!['GET','HEAD'].includes(req.method)) return reply(401,'Bitte anmelden.');
         return redirect('/login?next='+encodeURIComponent(nextPath(req.url)));
       }
-      if (!['GET','HEAD'].includes(req.method) && req.headers.origin !== 'http://' + req.headers.host) return reply(403,'Anfrage aus fremdem Ursprung abgelehnt.');
+      if (!['GET','HEAD'].includes(req.method) && req.headers.origin !== expectedOrigin) return reply(403,'Anfrage aus fremdem Ursprung abgelehnt.');
       return false;
     } catch {return reply(503,'Direktzugriff konnte nicht geprüft werden. App-Speicher prüfen.');}
   };

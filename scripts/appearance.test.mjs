@@ -48,7 +48,7 @@ function appearanceHarness({ theme = 'night', palette = nightPalette(85), blocke
 test('every app and redirect page restores appearance inline before styles, content or module requests', async () => {
   const directory = new URL('../mockups/klar-varianten/', import.meta.url);
   const entries = [new URL('../mockups/index.html', import.meta.url), ...(await readdir(directory)).filter(name => name.endsWith('.html')).map(name => new URL(name, directory))];
-  assert.equal(entries.length, 15);
+  for (const entry of ['dashboard.html','iphone.html','kamera.html']) assert.ok(entries.some(file=>file.pathname.endsWith('/'+entry)),entry);
   for (const file of entries) {
     const html = await readFile(file, 'utf8'), match = html.match(/<script data-appearance-boot>([\s\S]*?)<\/script>/);
     assert.ok(match, file.pathname); assert.equal(match[1].trim(), boot, 'Entry page must use the canonical appearance bootstrap');

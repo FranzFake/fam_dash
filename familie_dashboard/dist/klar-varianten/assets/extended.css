@@ -285,6 +285,7 @@ dialog.notice-focus { width:min(850px,calc(100vw - 48px)); padding:56px 70px 44p
 .shopping-market .item-check small { font-size:14px; }
 .shopping-market .check-box { width:34px; height:34px; border-radius:10px; }
 .shopping-market .category-items { padding:4px 30px; }
+.shopping-attributes .field:last-child { grid-column:1 / -1; }
 .task-filters { display:flex; gap:10px; align-items:center; }
 .task-filters select { min-height:44px; padding:0 32px 0 13px; border:1px solid var(--line); border-radius:9px; color:var(--ink); background:var(--panel); font-size:12px; }
 .task-board { display:grid; grid-template-columns:repeat(3,minmax(280px,1fr)); gap:20px; align-items:start; }

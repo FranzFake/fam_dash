@@ -29,8 +29,11 @@ import { attachWasteSettings } from './waste-settings.js';
 import { attachDisplaySettings } from './display-settings.js';
 import { attachPhotoNotificationSettings } from './photo-notification-settings.js';
 import { attachCalendarSubscriptions } from './calendar-subscription-settings.js';
+import { attachCameraSettings } from './camera-settings.js';
+import { initHaShoppingSettings } from './ha-shopping-settings.js';
 
 let unlocked = false, lockTimer;
+initHaShoppingSettings({desktop:true});
 function scheduleLock() {
   clearTimeout(lockTimer);
   if (unlocked) {
@@ -58,6 +61,7 @@ function render() {
     attachCalendarSettings(form);
     attachCalendarColors(form);
     attachCalendarSubscriptions(form);
+    attachCameraSettings(form);
     attachHouseholdColors(form);
     attachNightAppearance(form);
     attachSubjectColors(form);

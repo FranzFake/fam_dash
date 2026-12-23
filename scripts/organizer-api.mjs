@@ -1,11 +1,53 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
-import { validateRecord, validateEntry, validateOrganizer, organizerSnapshot, recordKey, entryKey, emptyOrganizer, appToday } from '../mockups/klar-varianten/assets/data/organizer-schema.js';
+import { validateRecord, validateEntry, validateOrganizer, organizerSnapshot, recordKey, entryKey, emptyOrganizer, appToday, shoppingNameKey, maxShoppingPresets, validShoppingRetention } from '../mockups/klar-varianten/assets/data/organizer-schema.js';
 
 const PREFIX = '/local/familie/api/organizer';
 const error = (message,status = 400) => Object.assign(Error(message),{status});
 const conflict = () => error('Dieser Eintrag wurde auf einem anderen Bildschirm geändert oder gelöscht. Bitte neu öffnen. Dein Entwurf bleibt erhalten.',409);
 const recordKinds = ['notes','tasks','activities','shopping','categories'];
 const empty = () => ({...emptyOrganizer(),versions:{},receipts:[]});
+const presetFor = ({title,quantity,attributes}) => ({title,quantity,attributes});
+const hasShoppingDetails = item => Boolean(item.quantity || Object.keys(item.attributes).length);
+function newShoppingPresets(items) {
+  const presets = new Map();
+  for (const item of items) {
+    if (!hasShoppingDetails(item)) continue;
+    const key = shoppingNameKey(item.title);
+    presets.delete(key);
+    presets.set(key,presetFor(item));
+  }
+  return [...presets.values()].slice(-maxShoppingPresets);
+}
+function rememberShoppingPreset(data, item, existing) {
+  const preset = presetFor(item);
+  if (existing && JSON.stringify(presetFor(existing)) === JSON.stringify(preset)) return;
+  const key = shoppingNameKey(item.title);
+  const sameName = existing && shoppingNameKey(existing.title) === key;
+  // A bare quick add from an older client must not erase useful suggestions.
+  if (!hasShoppingDetails(item) && !(sameName && hasShoppingDetails(existing))) return;
+  data.shoppingPresets = [...data.shoppingPresets.filter(p => shoppingNameKey(p.title) !== key),preset].slice(-maxShoppingPresets);
+}
+function expireShoppingItems(state, time) {
+  const hours = state.data.shoppingRetentionHours;
+  if (!hours) return false;
+  const cutoff = time - hours * 3600000;
+  let changed = false;
+  state.data.shopping = state.data.shopping.filter(item => {
+    if (!item.done) return true;
+    if (item.completedAt && Date.parse(item.completedAt) > cutoff) return true;
+    const version = (state.versions.shopping[item.id] || item._version) + 1;
+    state.versions.shopping[item.id] = version;
+    changed = true;
+    // Completed entries from before this feature get the full configured period.
+    if (!item.completedAt) {
+      item.completedAt = new Date(time).toISOString();
+      item._version = version;
+      return true;
+    }
+    return false;
+  });
+  return changed;
+}
 export function createOrganizerApi({connectionStore = null, settingsPin = process.env.FAMILY_DASHBOARD_SETTINGS_PIN || '1234', now = Date.now, currentDay = appToday} = {}) {
   if (!/^\d{4}$/.test(settingsPin)) throw Error('Die Einstellungs-PIN muss vier Ziffern enthalten.');
   const sessions = new Map(), sessionPrefix = PREFIX + '/settings/';
@@ -18,10 +60,16 @@ export function createOrganizerApi({connectionStore = null, settingsPin = proces
     sessions.set(token,now() + 5 * 60000);return token;
   };
   let queue = Promise.resolve();
+  const serial = fn => {
+    const task = queue.then(fn);
+    queue = task.catch(() => {});
+    return task;
+  };
   const json = (res,status,value) => {res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(value ? JSON.stringify(value) : undefined);};
-  const current = () => {
-    const state = connectionStore.get('organizer') || empty();
+  const current = (state = connectionStore.get('organizer') || empty()) => {
+    const needsPresets = state.data?.shoppingPresets === undefined;
     state.data = organizerSnapshot(state).data;
+    if (needsPresets) state.data.shoppingPresets = newShoppingPresets(state.data.shopping);
     if (!state.versions || !Array.isArray(state.receipts)) throw Error();
     for (const kind of recordKinds) state.versions[kind] ||= Object.fromEntries(state.data[kind].map(r => [r.id,r._version]));
     return state;
@@ -68,8 +116,8 @@ export function createOrganizerApi({connectionStore = null, settingsPin = proces
       }
       if (!input || !recordKey(input.operationId)) throw error('Kennung der Änderung fehlt.');
       const fingerprint = createHash('sha256').update(JSON.stringify(input)).digest('hex');
-      const task = queue.then(async () => {
-        if (input.type === 'reward-set') authorizeSettings(req);
+      const task = serial(async () => {
+        if (input.type === 'reward-set' || input.type === 'shopping-retention') authorizeSettings(req);
         const state = current(), receipt = state.receipts.find(r => r.id === input.operationId);
         if (receipt) {if (receipt.hash !== fingerprint) throw error('Kennung bereits verwendet.',409);return organizerSnapshot(state);}
         const next = structuredClone(state);
@@ -78,18 +126,34 @@ export function createOrganizerApi({connectionStore = null, settingsPin = proces
           const touched = new Set();
           for (const change of input.changes) {
             const {kind,id,version,remove} = change;
-            if (!recordKinds.includes(kind) || !recordKey(id) || !Number.isSafeInteger(version) || version < 0 || touched.has(kind + id)) throw error('Ungültiger Eintrag.');
-            touched.add(kind + id);
+            if (!recordKinds.includes(kind) || !recordKey(id) || !Number.isSafeInteger(version) || version < 0 || touched.has(kind + ':' + id)) throw error('Ungültiger Eintrag.');
+            touched.add(kind + ':' + id);
             const existing = next.data[kind].find(r => r.id === id), storedVersion = next.versions[kind][id] || 0;
             if (version !== storedVersion || (!existing && version !== 0)) throw conflict();
             if (remove && kind === 'activities') throw error('Tätigkeiten können hier nicht gelöscht werden.');
             const revision = storedVersion + 1;
             let value;
-            if (!remove) {try {value = validateRecord(kind,change.value);} catch {throw error('Bitte die Eingaben prüfen.');} if (value.id !== id) throw error('Ungültiger Eintrag.');}
+            if (!remove) {
+              try {
+                const raw = kind === 'shopping' && change.value && typeof change.value === 'object' ? {
+                  ...change.value,
+                  attributes:change.value.attributes ?? existing?.attributes,
+                  completedAt:change.value.done ? (existing?.done && existing.completedAt) || new Date(now()).toISOString() : ''
+                } : change.value;
+                value = validateRecord(kind,raw);
+              } catch {throw error('Bitte die Eingaben prüfen.');}
+              if (value.id !== id) throw error('Ungültiger Eintrag.');
+              if (kind === 'shopping') rememberShoppingPreset(next.data,value,existing);
+            }
             next.data[kind] = next.data[kind].filter(r => r.id !== id);
             if (!remove) next.data[kind].push({...value,_version:revision});
             next.versions[kind][id] = revision;
           }
+        } else if (input.type === 'shopping-retention') {
+          if (!validShoppingRetention(input.hours) || !validShoppingRetention(input.expectedHours)) throw error('Bitte eine ganze Stundenzahl von 0 bis 8760 eintragen.');
+          if (next.data.shoppingRetentionHours !== input.expectedHours) throw error('Die Aufbewahrungsdauer wurde zwischenzeitlich geändert. Bitte öffne die Einstellung erneut.',409);
+          next.data.shoppingRetentionHours = input.hours;
+          expireShoppingItems(next,now());
         } else if (input.type === 'reward-delta') {
           let entry;
           try {entry = validateEntry({...input.entry,count:0});} catch {throw error('Datum oder Person ungültig.');}
@@ -115,12 +179,19 @@ export function createOrganizerApi({connectionStore = null, settingsPin = proces
         await connectionStore.set('organizer',next);
         return organizerSnapshot(next);
       });
-      queue = task.catch(() => {});
       json(res,200,await task);
     } catch (caught) {json(res,caught.status || 503,{error:caught.status ? caught.message : 'App-Inhalte konnten nicht dauerhaft geladen oder gespeichert werden. Bitte erneut versuchen.'});}
     return true;
   };
   handle.authorizeSettings = authorizeSettings;
   handle.revokeSettings = () => sessions.clear();
+  handle.reconnect = () => connectionStore ? serial(async () => {
+    const stored = connectionStore.get('organizer');
+    if (!stored?.data?.shoppingRetentionHours || !stored.data.shopping?.some(item => item.done)) return;
+    const next = current(stored);
+    if (!expireShoppingItems(next,now())) return;
+    next.revision++;
+    await connectionStore.set('organizer',next);
+  }).catch(() => {}) : Promise.resolve();
   return handle;
 }

@@ -42,6 +42,51 @@ Die neue Startansicht behält beim Wechsel der Menüpunkte die bisherige Ansicht
 
 Falls **Haussteuerung** bisher einen relativen Link wie `/lovelace/0` verwendet, in den Dashboard-Einstellungen eine vollständige Home-Assistant-Adresse einschließlich Port hinterlegen, zum Beispiel `http://homeassistant.local:8123/lovelace/0`.
 
+## iPhone-Ansicht
+
+In Safari im Heimnetz `http://homeassistant.local:8098/local/familie/klar-varianten/iphone.html` öffnen und mit dem Kennwort für den Direktzugriff anmelden. Über **Teilen → Zum Home-Bildschirm** lässt sich die Ansicht wie eine App öffnen. Auf dem Home-Bildschirm kann eine erneute Anmeldung nötig sein.
+
+Das Menü bietet **Hinweise**, **Einkauf** und **Einstellungen**. Ein neuer Hinweis erscheint in der Notizspalte des Wanddashboards. Im Formular lassen sich Farbe und Anzeige wählen: **Dezent**, **Signalleiste**, **Lichtsaum**, **Blinksignal** oder **Fokuskarte**. Die Fokuskarte öffnet einen wichtigen Hinweis automatisch groß am Wanddisplay. Unter **Einkauf** stehen die bestehenden Dashboard-Listen zur Auswahl; hinzugefügte oder abgehakte Artikel werden über den gemeinsamen App-Speicher synchronisiert.
+
+Unter **Einstellungen → Einkaufsansicht** stehen **Alle Listen** untereinander, **Eine Liste auswählen** und der **Marktmodus** mit größeren Zeilen zur Auswahl. Erledigte Artikel lassen sich ein- oder ausblenden. Die Ansicht wird nur auf dem jeweiligen Gerät gespeichert.
+
+In **Alle Listen** hat jede Liste ihren eigenen Knopf **+ Artikel**. Unter **Einstellungen → Listen sortieren** lässt sich die Reihenfolge mit den Pfeilen ändern. Diese Reihenfolge gilt auf dem jeweiligen Gerät.
+
+Unter **Einstellungen → Aufbewahrung** lässt sich mit der Einstellungs-PIN festlegen, nach wie vielen Stunden abgehakte Artikel automatisch gelöscht werden. **0** bedeutet, dass sie bleiben. Die Dauer gilt für lokale Einkaufslisten und wird vom Add-on auch ohne geöffnete Ansicht angewendet. Beim Einschalten erhalten bereits erledigte Artikel ohne bekannten Abschlusszeitpunkt die volle eingestellte Dauer.
+
+Beim **Artikel hinzufügen** lassen sich Anzahl oder Menge, Gewicht, Volumen, Typ oder Variante, Marke und weitere Eigenschaften direkt eintragen. Beim nächsten Hinzufügen desselben Artikelnamens werden die zuletzt gespeicherten Angaben vorgeschlagen. Sie bleiben auch nach dem Löschen des Artikels aus der Liste erhalten. Vorhandene Artikel lassen sich über das Stiftsymbol bearbeiten.
+
+Wichtige Hinweise zeigen in der iPhone-Liste **Wartet auf Bestätigung**. Nach der Bestätigung am Wanddisplay zeigt dieselbe Karte **Bestätigt** mit Datum und Uhrzeit.
+
+Zum Einkaufen außerhalb des Heimnetzes braucht das iPhone eine Verbindung ins Heimnetz, etwa über ein vorhandenes VPN. Bei VPN-Zugriff gegebenenfalls die lokale IP-Adresse statt `homeassistant.local` verwenden. Die Ansicht benötigt für Änderungen eine Verbindung zum Dashboard.
+
+## Einkaufslisten über Home Assistant und Alexa
+
+1. **Home Assistant Core 2026.7 oder neuer** installieren. In **Einstellungen → Geräte & Dienste** die offizielle Integration **[Alexa Devices](https://www.home-assistant.io/integrations/alexa_devices/)** einrichten und das Amazon-Konto dort anmelden. Eventuelle Anmeldebestätigungen erfolgen in Home Assistant.
+2. In Alexa bei Bedarf eigene Listen anlegen, etwa „Supermarkt“ und „Drogerie“. In Home Assistant unter **To-do-Listen** prüfen, dass sie als `todo.*` erscheinen. Neu bereitgestellte Listen werden beim erneuten Öffnen der Auswahl im Familien-Dashboard gefunden. Für eigene Listen muss Alexa den Namen erkennen, zum Beispiel „Alexa, setze Brot auf die Supermarkt-Liste.“
+3. Im Familien-Dashboard **Einstellungen → Einkauf → Home-Assistant-Listen verwalten** aufrufen. Auf dem iPhone steht der Knopf unter **Einstellungen → Home Assistant und Alexa**. Listen auswählen, Anzeigenamen, Farben, Symbole und Reihenfolge festlegen und die gewünschte Standardliste markieren. Die Konfiguration gilt für beide Oberflächen. Anzeigenamen im Dashboard ändern den Namen für den Sprachbefehl bei Alexa nicht.
+4. Nach dem Verknüpfen erscheinen Alexa-Einträge automatisch. Wenn du im Dashboard einen Artikel hinzufügst, umbenennst oder abhakst, wird die Änderung über Home Assistant an die ursprüngliche Liste gesendet. Eigene Mengen kannst du in den Artikelnamen schreiben, etwa „2 Liter Milch“. Welche Aktionen verfügbar sind, richtet sich nach der jeweiligen To-do-Entität. Beim Verschieben wird erst die neue UID in der Zielliste bestätigt. Bei einem Fehler kann ein Eintrag in beiden Listen stehen; die App weist dann darauf hin.
+
+Die bisherigen lokalen Listen und Artikel bleiben erhalten. Sie werden nicht automatisch zu Alexa kopiert. Wenn du alle Verknüpfungen entfernst, erscheinen sie wieder.
+
+Auch bei Alexa-Artikeln kannst du im Dashboard Anzahl, Gewicht, Volumen, Typ, Marke und weitere Eigenschaften eintragen. Öffne dazu den Artikel über das Stiftsymbol oder ergänze die Angaben beim Hinzufügen. Das Add-on speichert sie zur Artikel-UID und zeigt sie auf beiden Dashboard-Ansichten. Sie werden beim Verschieben mitgenommen und bleiben als Vorschlag für denselben Artikelnamen erhalten, wenn der Eintrag gelöscht wird. Alexa und Home Assistant erhalten nur die Felder, die ihre To-do-Entität unterstützt; die zusätzlichen Eigenschaften bleiben im Familien-Dashboard.
+
+Die automatische Aufbewahrungsdauer gilt für lokale Listen. Alexa-Entitäten liefern keinen Abschlusszeitpunkt. Erledigte Alexa-Artikel lassen sich bei unterstützten Listen über **Erledigte löschen** entfernen.
+
+Das Add-on liest To-do-Entitäten über die bestehende Supervisor-Anbindung. Es abonniert Listen über `todo/item/subscribe` und liest mit `todo/item/list` bzw. `todo.get_items`. Bei einer unterbrochenen WebSocket-Verbindung nutzt es regelmäßige REST-Abfragen und stellt die Abonnements wieder her. Beide Oberflächen empfangen den Stand über authentifizierte Abfragen am Add-on. Aktionen verwenden die offiziellen `todo.*`-Dienste und Artikel-UIDs. Amazon-Anmeldedaten und Home-Assistant-Token werden nicht ans Dashboard-Frontend weitergegeben.
+
+### Zugriff über Cloudflare Tunnel
+
+Wenn dein Tunnel **Home Assistant** bereitstellt, funktioniert der Zugriff über dessen Ingress und die bestehende Anmeldung. Das Add-on benötigt keine separate öffentliche WebSocket-Verbindung.
+
+Wenn der Tunnel stattdessen **direkt auf den Dashboard-Port 8098** zeigt, trage zusätzlich zum Direktzugriffskennwort den externen HTTPS-Ursprung in den Add-on-Optionen ein. Beispiel: `direct_access_https_origin: "https://familie.example.org"`. Verwende eine eigene Subdomain ohne Pfad und lass Cloudflare den ursprünglichen Hostnamen der Anfrage an das Add-on weitergeben. Wenn Cloudflare Access im Einsatz ist, bleibt dessen Anmeldung zusätzlich bestehen.
+
+### Lokale Prüfung und Abnahme
+
+`npm run test:ha-shopping` prüft mit simuliertem Home Assistant die Entitätssuche, Listenoptionen, To-do-Aktionen, Live-Änderungen, Polling, Wiederverbindung, gleichzeitige Änderungen und HTTPS-Anmeldung hinter einem Proxy. Ein Browserlauf mit zwei getrennten Sitzungen deckt das Bearbeiten zwischen der Desktop- und iPhone-Ansicht ab.
+
+In der eigenen Installation bleibt zu prüfen: Einen Artikel per Alexa hinzufügen und seine Anzeige ohne Neuladen beobachten. Danach denselben Artikel am Dashboard abhaken oder löschen und den Status in der Alexa-App vergleichen. Mit einer zweiten Liste wiederholen und den Zugriff über den eigenen Cloudflare-Tunnel prüfen. Die automatisierten Prüfungen verwenden keine Amazon-Anmeldung und keine produktiven Entitäten.
+
 ## Displaysperre
 
 Unter **Einstellungen → Allgemein → Displaysperre** die Bildschirm-Entität der Fully-Kiosk-Integration auswählen, eine eigene vierstellige Display-PIN vergeben und **Displaysperre speichern** drücken. Die Display-PIN ist unabhängig von der Einstellungs-PIN.
@@ -58,7 +103,17 @@ state: "off"
 
 Sperrstatus und PIN bleiben bei App-Neustarts erhalten. Nach einem Home-Assistant-Neustart stellt die laufende App die Statusentität automatisch wieder her. Bei unbekanntem oder nicht verfügbarem Status ist die Bedingung nicht erfüllt.
 
+Beim Einschalten des Bildschirms wechselt das Dashboard zur Kalenderansicht. Dafür in Fully Kiosk unter **Advanced Web Settings → Enable JavaScript Interface** die JavaScript-Schnittstelle (Fully PLUS) aktivieren. Die Schnittstelle nur für vertrauenswürdige Webseiten verwenden. Bei aktivierter Displaysperre erscheint der Kalender nach der PIN-Eingabe.
+
 Falls Fully Kiosk beim Aufwachen vor der Webseite noch kurz eine helle Fläche zeigt, unter **Advanced Web Settings → Default Webview Background Color** die Farbe `#10151E` einstellen.
+
+## Kamera-Livebilder
+
+Unter **Einstellungen → Kamera** bis zu zwei direkte HTTP(S)-Stream-Adressen eintragen und **Kameras speichern** wählen. Der Eintrag **Kamera** in der Navigation zeigt beide Livebilder gleich groß nebeneinander. Ist nur ein Stream eingerichtet, nutzt er die gesamte Breite. Auf schmalen Anzeigen stehen die Bilder untereinander.
+
+Unterstützt werden MJPEG, HLS (`.m3u8`) und browserfähige Videoquellen wie MP4 oder WebM. Bei einer Adresse ohne erkennbare Dateiendung das Stream-Format von Hand auswählen. Ein RTSP-Stream muss zuerst über einen geeigneten Dienst als HTTP(S)-Stream bereitgestellt werden.
+
+Das Anzeigegerät lädt den Stream direkt von der Quelle. Die Adresse muss vom Gerät erreichbar sein. Eine HTTPS-Dashboard-Seite benötigt HTTPS-Streams. Wenn der Browser HLS über den integrierten Player des Dashboards abspielt, muss die Stream-Quelle den Zugriff vom Dashboard erlauben (CORS).
 
 ## Android-Apps öffnen
 

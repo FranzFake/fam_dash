@@ -100,7 +100,7 @@ document.addEventListener('visibilitychange',refreshShared);
 // including while offline; no automatic browser import can resurrect deleted data.
 function applyContent() {
   const content = contentSnapshot?.data || emptyOrganizer().data;
-  for (const kind of ['notes','tasks','shopping','categories']) store.data[kind] = structuredClone(content[kind]);
+  for (const kind of ['notes','tasks','shopping','categories','shoppingPresets','shoppingRetentionHours']) store.data[kind] = structuredClone(content[kind]);
   store.data.events = [];
 }
 function contentChanged(snapshot) {
