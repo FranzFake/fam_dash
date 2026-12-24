@@ -14,7 +14,7 @@ const digest = value => createHash('sha256').update(value).digest('hex');
 const validDuration = value => Number.isInteger(value) && value >= 5 && value <= 3600;
 async function body(req, limit) {
   const chunks = []; let size = 0;
-  for await (const chunk of req) { size += chunk.length; if (size > limit) throw failure('Bildnachricht ist zu groß.', 413); chunks.push(chunk); }
+  for await (const chunk of req) { size += chunk.length; if (size > limit) throw failure('Benachrichtigung ist zu groß.', 413); chunks.push(chunk); }
   try { const value = JSON.parse(Buffer.concat(chunks).toString('utf8')); if (!value || typeof value !== 'object' || Array.isArray(value)) throw Error(); return value; }
   catch { throw failure('Eine JSON-Nachricht senden.'); }
 }
@@ -26,8 +26,8 @@ function imageType(bytes) {
   throw failure('Ein Foto im Format JPEG, PNG oder WebP senden.');
 }
 
-// Photos remain in memory until expiry. Only configuration and a hash of the
-// sender token are saved; neither photos nor camera paths enter app backups.
+// Active popups remain in memory until expiry. A live popup carries only the
+// slot number; the browser reads the stream through its existing camera settings.
 export function createPhotoNotifications({ connectionStore = null, authorizeSettings, isLocked = () => false, fetchImpl = globalThis.fetch, supervisorToken = '', mediaDirectory = '/media', now = Date.now } = {}) {
   let active = null, expiry, configuration = Promise.resolve(), sequence = 0;
   const clients = new Set();
@@ -125,12 +125,12 @@ export function createPhotoNotifications({ connectionStore = null, authorizeSett
         return true;
       }
       if (route.startsWith('image/')) {
-        if (!current() || route.slice(6) !== active.id) throw failure('Foto ist abgelaufen.', 404);
+        if (!current() || route.slice(6) !== active.id || !active.bytes) throw failure('Foto ist abgelaufen.', 404);
         res.writeHead(200, { 'Content-Type': active.type, 'Content-Length': active.bytes.length, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Cross-Origin-Resource-Policy': 'same-origin' });
         res.end(active.bytes); return true;
       }
       throw failure('Nicht gefunden.', 404);
-    } catch (error) { json(res, error.status || 503, { error: error.status ? error.message : 'Foto-Hinweis nicht verfügbar.' }); }
+    } catch (error) { json(res, error.status || 503, { error: error.status ? error.message : 'Benachrichtigung nicht verfügbar.' }); }
     return true;
   };
   // This is the sole machine endpoint. It has independent bearer authentication
@@ -144,16 +144,28 @@ export function createPhotoNotifications({ connectionStore = null, authorizeSett
       if (req.headers.origin || ['cross-site', 'same-site', 'same-origin'].includes(req.headers['sec-fetch-site'])) throw failure('Diesen Endpunkt serverseitig aus Home Assistant aufrufen.', 403);
       if (!/^application\/json(?:;|$)/i.test(req.headers['content-type'] || '')) throw failure('JSON als Inhaltstyp verwenden.', 415);
       const input = await body(req, 12 * 1024 * 1024);
-      if (Object.keys(input).some(key => !['title', 'message', 'image', 'camera', 'duration'].includes(key)) || input.title !== undefined && (typeof input.title !== 'string' || input.title.length > 160) || input.message !== undefined && (typeof input.message !== 'string' || input.message.length > 2000) || !validDuration(input.duration ?? value.defaultDuration)) throw failure('Titel, Nachricht und Standzeit (5–3600 Sekunden) prüfen.');
-      if (input.camera !== undefined && (!/^camera\.[a-z0-9_]+$/.test(input.camera) || input.image !== undefined)) throw failure('Entweder einen Bildpfad oder eine Kamera-Entität angeben.');
-      const request = ++sequence, bytes = await loadImage(input.camera ? '/api/camera_proxy/' + input.camera : input.image), type = imageType(bytes);
-      if (request !== sequence || config().tokenHash !== value.tokenHash) throw failure('Die Bildnachricht wurde inzwischen ersetzt oder der Zugang geändert.', 409);
-      const createdAt = now(), duration = input.duration ?? value.defaultDuration;
+      const duration = input.duration ?? value.defaultDuration;
+      if (!validDuration(duration)) throw failure('Standzeit zwischen 5 und 3600 Sekunden wählen.');
+      let content;
+      if (Object.hasOwn(input, 'camera_slot')) {
+        const slot = input.camera_slot;
+        if (![1, 2].includes(slot) || Object.keys(input).some(key => !['camera_slot', 'duration'].includes(key))) throw failure('Für ein Livebild nur camera_slot (1 oder 2) und optional duration senden.');
+        if (!connectionStore.get('cameras')?.cameras?.[slot - 1]?.url) throw failure('Für Kamera ' + slot + ' ist keine Stream-Adresse im Dashboard hinterlegt.', 422);
+        sequence++;
+        content = { cameraSlot: slot };
+      } else {
+        if (Object.keys(input).some(key => !['title', 'message', 'image', 'camera', 'duration'].includes(key)) || input.title !== undefined && (typeof input.title !== 'string' || input.title.length > 160) || input.message !== undefined && (typeof input.message !== 'string' || input.message.length > 2000)) throw failure('Titel, Nachricht und Bild prüfen.');
+        if (input.camera !== undefined && (typeof input.camera !== 'string' || !/^camera\.[a-z0-9_]+$/.test(input.camera) || input.image !== undefined)) throw failure('Entweder einen Bildpfad oder eine Kamera-Entität angeben.');
+        const request = ++sequence, bytes = await loadImage(input.camera ? '/api/camera_proxy/' + input.camera : input.image), type = imageType(bytes);
+        if (request !== sequence || config().tokenHash !== value.tokenHash) throw failure('Die Bildnachricht wurde inzwischen ersetzt oder der Zugang geändert.', 409);
+        content = { title: input.title?.trim() || 'Foto-Hinweis', message: input.message?.trim() || '', bytes, type };
+      }
+      const createdAt = now();
       clearTimeout(expiry);
-      active = { id: randomUUID(), title: input.title?.trim() || 'Foto-Hinweis', message: input.message?.trim() || '', duration, createdAt, expiresAt: createdAt + duration * 1000, bytes, type };
+      active = { id: randomUUID(), duration, createdAt, expiresAt: createdAt + duration * 1000, ...content };
       expiry = setTimeout(clear, duration * 1000); expiry.unref(); broadcast();
       json(res, 202, { accepted: true, id: active.id, duration, expiresAt: active.expiresAt });
-    } catch (error) { json(res, error.status || 503, { error: error.status ? error.message : 'Foto-Hinweis konnte nicht empfangen werden.' }); }
+    } catch (error) { json(res, error.status || 503, { error: error.status ? error.message : 'Benachrichtigung konnte nicht empfangen werden.' }); }
     return true;
   };
   handle.close = () => { clear(); for (const client of clients) client.res.end(); };

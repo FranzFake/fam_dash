@@ -1,5 +1,9 @@
 # Änderungen
 
+## 1.4.2
+
+- Kamera-Livestream als Popup.
+
 ## 1.4.1
 
 - Der Direktzugriff unterstützt internes HTTP und externes HTTPS über einen Tunnel. Bei überschriebenem Host wertet das Add-on Weiterleitungsheader nur vom konfigurierten Proxy aus. Die Geräteanmeldung wird auf beiden Hosts gespeichert.

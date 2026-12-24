@@ -139,7 +139,7 @@ Herstellerhinweise: [Externe Apps in Fully Kiosk](https://www.fully-kiosk.com/do
 
 ## Fotos aus einer Home-Assistant-Automation anzeigen
 
-Diese Funktion benötigt die aktualisierte Add-on-Version einschließlich der lesenden Medienfreigabe (`media:ro`). Unter **Einstellungen → Notizen → Foto-Hinweise aus Home Assistant** einen Zugangsschlüssel erzeugen. Die dort angezeigte **Authorization** einschließlich `Bearer ` in Home Assistant als Secret speichern. Dieser Schlüssel erlaubt ausschließlich das Senden von Foto-Hinweisen und wird nur einmal angezeigt. Ein neuer Schlüssel ersetzt den bisherigen. Der Standard für die Standzeit ist dort ebenfalls einstellbar.
+Diese Funktion benötigt die aktualisierte Add-on-Version einschließlich der lesenden Medienfreigabe (`media:ro`). Unter **Einstellungen → Notizen → Fotos und Livestreams aus Home Assistant** einen Zugangsschlüssel erzeugen. Die dort angezeigte **Authorization** einschließlich `Bearer ` in Home Assistant als Secret speichern. Dieser Schlüssel erlaubt ausschließlich das Senden von Foto- und Live-Hinweisen und wird nur einmal angezeigt. Ein neuer Schlüssel ersetzt den bisherigen. Der Standard für die Standzeit ist dort ebenfalls einstellbar.
 
 In Home Assistant in `secrets.yaml` ergänzen:
 
@@ -187,3 +187,32 @@ Der Server liest `/media/…` nur aus der eingebundenen Medienfreigabe. Auch `me
 Offene Dashboards empfangen das Foto sofort über eine dauerhafte Serververbindung und zeigen es mit Countdown im Vollbild. Die Anzeige bleibt bei internen Seitenwechseln erhalten. Ein neuer Hinweis ersetzt den bisherigen. Nach Ablauf werden das Foto und der Hinweis aus dem flüchtigen Dashboard-Speicher entfernt; es entsteht keine dauerhafte Fotohistorie. Die ursprüngliche Bilddatei in Home Assistant bleibt bestehen. Ein Add-on-Neustart verwirft laufende Foto-Hinweise, behält aber Schlüssel und Standard-Standzeit bei.
 
 Eine aktive Displaysperre wird nicht aufgehoben. Nach dem Entsperren wird nur ein noch nicht abgelaufener Hinweis angezeigt. Das Dashboard muss im Vordergrund geöffnet sein; die Funktion weckt weder Android noch eine andere Android-App auf. Ein ausgeschaltetes Display kann die Automation bei Bedarf über dessen Home-Assistant-Entität einschalten, unter Beachtung des Sperrstatus.
+
+## Einen Kamera-Livestream per Automation als Popup anzeigen
+
+Unter **Einstellungen → Kamera** die Stream-Adresse der gewünschten Kamera in Platz **1** oder **2** hinterlegen. Die Kamera sollte auf der Kameraseite des Wanddisplays bereits ein Livebild anzeigen. Die Automation wählt den Platz über `camera_slot` aus und verwendet denselben Benachrichtigungsschlüssel wie die Foto-Aktion.
+
+In `configuration.yaml` den vorhandenen Abschnitt `rest_command` um diesen Befehl erweitern und die REST-Befehle neu laden:
+
+```yaml
+rest_command:
+  familien_dashboard_tuerkamera:
+    url: "http://homeassistant.local:8098/local/familie/api/notify"
+    method: POST
+    headers:
+      Authorization: !secret familien_dashboard_notify_authorization
+    content_type: "application/json"
+    payload: >-
+      {{ {"camera_slot": camera_slot | int, "duration": duration | default(30) | int} | to_json }}
+```
+
+In der Klingelautomation genügt eine Aktion. `camera_slot` entsprechend der Kamera-Einstellung anpassen:
+
+```yaml
+- action: rest_command.familien_dashboard_tuerkamera
+  data:
+    camera_slot: 1
+    duration: 30
+```
+
+Das Popup zeigt nur den gewählten Stream stumm über der aktuellen Seite. Es schließt nach der angegebenen Dauer in Sekunden oder über das Schließen-Symbol. Das Wanddashboard muss im Vordergrund geöffnet sein. Weitere gleichzeitig geöffnete Wanddashboards empfangen denselben Hinweis. Die Geräteanmeldung und Displaysperre gelten unverändert.

@@ -18,3 +18,12 @@
 .photo-notification [hidden]{display:none!important}
 @media(max-width:600px){.photo-notification header{padding:18px;gap:12px}.photo-notification header p{font-size:15px}.photo-notification-image{padding:8px}.photo-notification footer{padding:10px 18px}.photo-notification header button{width:48px;height:48px}}
 @media(prefers-reduced-motion:reduce){.photo-notification-progress i{transition:none}}
+
+.camera-notification{position:fixed;inset:0;margin:auto;box-sizing:border-box;width:min(84vw,135dvh,1100px);max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);aspect-ratio:16/9;padding:0;overflow:hidden;border:1px solid #59616f;border-radius:16px;background:#101216;color:#f5f6f8;font:16px/1.4 system-ui,sans-serif}
+.camera-notification::backdrop{background:#101216b3}
+.camera-notification-media{position:absolute;inset:0}
+.camera-notification-media :is(img,video){display:block;width:100%;height:100%;object-fit:contain}
+.camera-notification p{position:absolute;inset:auto 16px 16px;margin:0;padding:10px 16px;border-radius:10px;background:#252b34;text-align:center;color:#fff}
+.camera-notification [hidden]{display:none!important}
+.camera-notification button{position:absolute;top:12px;right:12px;display:grid;place-items:center;width:48px;height:48px;padding:0;border:1px solid #848f9e;border-radius:12px;background:#252b34e8;color:#fff;font-size:24px;cursor:pointer}
+.camera-notification button:focus-visible{outline:3px solid #9fbded;outline-offset:2px}
