@@ -1,5 +1,5 @@
 name: Familien-Dashboard
-version: "1.4.0"
+version: "1.4.1"
 slug: familie_dashboard
 description: Familienkalender, Haushalt, Stundenpläne und Routen mit iCloud, WebUntis und Google Maps.
 url: https://github.com/FranzFake/fam_dash/tree/main/familie_dashboard
@@ -28,3 +28,5 @@ schema:
   google_tiles_key: password?
   direct_access_password: password?
   direct_access_https_origin: str?
+  direct_access_trusted_proxy_ip: str?
+  direct_access_proxy_host: str?

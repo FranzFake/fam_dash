@@ -11,7 +11,7 @@ import { createWasteApi } from './waste-api.mjs';
 import { createDisplayControlApi } from './display-control-api.mjs';
 import { authorizeIngress, localApiHeaders } from './ha-ingress.mjs';
 import { randomUUID } from 'node:crypto';
-import { createDirectAccess } from './direct-access.mjs';
+import { createDirectAccess, directAccessNetworkOptions } from './direct-access.mjs';
 import { createPhotoNotifications } from './photo-notifications.mjs';
 import { createCalendarSubscriptionsApi } from './calendar-subscriptions-api.mjs';
 import { createCamerasApi } from './cameras-api.mjs';
@@ -28,14 +28,7 @@ export function addonOptions(value) {
   }
   if (value.direct_access_password !== undefined && (typeof value.direct_access_password !== 'string' || value.direct_access_password.length > 256 || /[\r\n\0]/.test(value.direct_access_password))) throw Error('Direktzugriff-Konfiguration prüfen.');
   if (value.direct_access_password !== undefined) options.direct_access_password = value.direct_access_password;
-  if (value.direct_access_https_origin) {
-    try {
-      const url = new URL(value.direct_access_https_origin);
-      if (url.protocol !== 'https:' || url.origin !== value.direct_access_https_origin) throw Error();
-      options.direct_access_https_origin = url.origin;
-    } catch {throw Error('Externe Dashboard-Adresse als HTTPS-Ursprung ohne Pfad eintragen.');}
-  }
-  return options;
+  return { ...options, ...directAccessNetworkOptions(value) };
 }
 
 export async function createHaServer({ root, options = {}, supervisorIp, fetchImpl = globalThis.fetch, connectionStore = null, supervisorToken = process.env.SUPERVISOR_TOKEN || '', Socket } = {}) {
@@ -51,7 +44,13 @@ export async function createHaServer({ root, options = {}, supervisorIp, fetchIm
   const handlers = [display, notifications, cameras, shopping, createAppSettingsApi({ connectionStore }), organizer, subscriptions, createWasteApi({connectionStore,fetchImpl,authorizeSettings:organizer.authorizeSettings,calendar:icloud}), createWebUntisApi({ fetchImpl, connectionStore, authorizeSettings: organizer.authorizeSettings }), icloud,
     createGoogleTilesApi({ fetchImpl, apiKey: keys.google_tiles_key || keys.google_routes_key }),
     createGoogleRoutesApi({ fetchImpl, apiKey: keys.google_routes_key })];
-  const directAccess = createDirectAccess({password:keys.direct_access_password,httpsOrigin:keys.direct_access_https_origin,connectionStore});
+  const directAccess = createDirectAccess({
+    password: keys.direct_access_password,
+    httpsOrigin: keys.direct_access_https_origin,
+    proxyIp: keys.direct_access_trusted_proxy_ip,
+    proxyHost: keys.direct_access_proxy_host,
+    connectionStore
+  });
   const handleRequest = direct => async (req, res) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'same-origin');

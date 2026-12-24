@@ -1,5 +1,10 @@
 # Änderungen
 
+## 1.4.1
+
+- Der Direktzugriff unterstützt internes HTTP und externes HTTPS über einen Tunnel. Bei überschriebenem Host wertet das Add-on Weiterleitungsheader nur vom konfigurierten Proxy aus. Die Geräteanmeldung wird auf beiden Hosts gespeichert.
+- Die Anmeldung zeigt bei einem Origin-Fehler einen Hinweis zur Tunnel-Konfiguration. Die Anleitung zur Auswahl von Alexa-Einkaufslisten erklärt, wie sich ähnlich benannte Listen unterscheiden lassen.
+
 ## 1.4.0
 
 - Eigene iPhone-Ansicht für Hinweise und Einkaufslisten. Bestätigte Hinweise zeigen Datum und Uhrzeit der Bestätigung am Wanddisplay.

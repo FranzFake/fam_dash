@@ -24,6 +24,6 @@ export function authorizeIngress(req, { supervisorIp = SUPERVISOR_IP } = {}) {
 }
 
 export function localApiHeaders(headers) {
-  // Called only after authorizeIngress. Preserve the existing local API checks.
+  // Called after the Ingress or direct access gate. Preserve the local API checks.
   return { ...headers, host: '127.0.0.1:8099', ...(headers.origin ? { origin: 'http://127.0.0.1:8099' } : {}) };
 }

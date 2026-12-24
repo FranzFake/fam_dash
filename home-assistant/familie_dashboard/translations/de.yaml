@@ -8,3 +8,12 @@ configuration:
   direct_access_password:
     name: Zugangskennwort für den Direktzugriff
     description: Für den Browserzugriff über Port 8098 mindestens acht Zeichen eingeben. Leer lassen, um den Direktzugriff im Browser zu deaktivieren. Nach dem Speichern die App neu starten.
+  direct_access_https_origin:
+    name: Externe HTTPS-Adresse für den Direktzugriff
+    description: Vollständige HTTPS-Adresse ohne Pfad, zum Beispiel https://familie.example.org. Nach dem Speichern die App neu starten.
+  direct_access_trusted_proxy_ip:
+    name: Vertrauenswürdige Proxy-IP (optional)
+    description: Nur bei überschriebenem Host verwenden. Einzelne IP des unmittelbar verbundenen Proxys, wie sie das Add-on sieht. Kein Netzbereich.
+  direct_access_proxy_host:
+    name: Interner Host des Proxys (optional)
+    description: Nur bei überschriebenem Host verwenden. Exakter Host-Wert, gegebenenfalls mit Port. Zusammen mit der vertrauenswürdigen Proxy-IP angeben.

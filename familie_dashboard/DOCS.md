@@ -67,6 +67,8 @@ Zum Einkaufen außerhalb des Heimnetzes braucht das iPhone eine Verbindung ins H
 3. Im Familien-Dashboard **Einstellungen → Einkauf → Home-Assistant-Listen verwalten** aufrufen. Auf dem iPhone steht der Knopf unter **Einstellungen → Home Assistant und Alexa**. Listen auswählen, Anzeigenamen, Farben, Symbole und Reihenfolge festlegen und die gewünschte Standardliste markieren. Die Konfiguration gilt für beide Oberflächen. Anzeigenamen im Dashboard ändern den Namen für den Sprachbefehl bei Alexa nicht.
 4. Nach dem Verknüpfen erscheinen Alexa-Einträge automatisch. Wenn du im Dashboard einen Artikel hinzufügst, umbenennst oder abhakst, wird die Änderung über Home Assistant an die ursprüngliche Liste gesendet. Eigene Mengen kannst du in den Artikelnamen schreiben, etwa „2 Liter Milch“. Welche Aktionen verfügbar sind, richtet sich nach der jeweiligen To-do-Entität. Beim Verschieben wird erst die neue UID in der Zielliste bestätigt. Bei einem Fehler kann ein Eintrag in beiden Listen stehen; die App weist dann darauf hin.
 
+Wenn zwei Listen gleich heißen, prüfe unter **Einstellungen → Geräte & Dienste → Alexa Devices → Entitäten** die `todo.*`-ID und wähle diese im Familien-Dashboard aus. Eine Zuordnung zu einem Echo ist nicht nötig. Falls ein per Sprache hinzugefügter Artikel fehlt, prüfe zuerst, ob er in Home Assistant in genau dieser Liste erscheint.
+
 Die bisherigen lokalen Listen und Artikel bleiben erhalten. Sie werden nicht automatisch zu Alexa kopiert. Wenn du alle Verknüpfungen entfernst, erscheinen sie wieder.
 
 Auch bei Alexa-Artikeln kannst du im Dashboard Anzahl, Gewicht, Volumen, Typ, Marke und weitere Eigenschaften eintragen. Öffne dazu den Artikel über das Stiftsymbol oder ergänze die Angaben beim Hinzufügen. Das Add-on speichert sie zur Artikel-UID und zeigt sie auf beiden Dashboard-Ansichten. Sie werden beim Verschieben mitgenommen und bleiben als Vorschlag für denselben Artikelnamen erhalten, wenn der Eintrag gelöscht wird. Alexa und Home Assistant erhalten nur die Felder, die ihre To-do-Entität unterstützt; die zusätzlichen Eigenschaften bleiben im Familien-Dashboard.
@@ -79,7 +81,15 @@ Das Add-on liest To-do-Entitäten über die bestehende Supervisor-Anbindung. Es 
 
 Wenn dein Tunnel **Home Assistant** bereitstellt, funktioniert der Zugriff über dessen Ingress und die bestehende Anmeldung. Das Add-on benötigt keine separate öffentliche WebSocket-Verbindung.
 
-Wenn der Tunnel stattdessen **direkt auf den Dashboard-Port 8098** zeigt, trage zusätzlich zum Direktzugriffskennwort den externen HTTPS-Ursprung in den Add-on-Optionen ein. Beispiel: `direct_access_https_origin: "https://familie.example.org"`. Verwende eine eigene Subdomain ohne Pfad und lass Cloudflare den ursprünglichen Hostnamen der Anfrage an das Add-on weitergeben. Wenn Cloudflare Access im Einsatz ist, bleibt dessen Anmeldung zusätzlich bestehen.
+Wenn der Tunnel **direkt auf den Dashboard-Port 8098** zeigt, trage unter **Konfiguration → Optionen → Externe HTTPS-Adresse für den Direktzugriff** die öffentliche Adresse ohne Pfad ein. In YAML zum Beispiel:
+
+```yaml
+direct_access_https_origin: "https://familie.example.org"
+```
+
+Speichere die Optionen und starte das Add-on neu. Lass **HTTP Host Header** in den Origin-Einstellungen des Tunnels leer oder setze ihn auf die öffentliche Domain. Der interne HTTP-Zugriff über Port 8098 und der externe HTTPS-Zugriff bleiben beide verfügbar. Der Browser speichert pro Host eine eigene Sitzung für 90 Tage. Die HTTPS-Sitzung erhält ein Secure-Cookie. Wenn Cloudflare Access im Einsatz ist, bleibt dessen Anmeldung zusätzlich bestehen.
+
+Wenn der Tunnel den `Host` absichtlich durch einen anderen Wert ersetzt, konfiguriere zusätzlich **Vertrauenswürdige Proxy-IP** (`direct_access_trusted_proxy_ip`) und **Interner Host des Proxys** (`direct_access_proxy_host`). Die IP muss zur **unmittelbaren Verbindung am Add-on** gehören. Verwende eine feste einzelne Proxy-IP, die nicht von anderen Clients geteilt wird. Trage den vom Proxy gesetzten `Host` genau wie übertragen ein, gegebenenfalls mit Port. Nur für diese Kombination wertet das Add-on `X-Forwarded-Proto: https` aus. Ein vorhandener `X-Forwarded-Host` muss zur konfigurierten öffentlichen Adresse passen. Der Proxy muss Forwarding-Header selbst setzen oder entfernen und darf keine ungeprüften Client-Werte weiterreichen.
 
 ### Lokale Prüfung und Abnahme
 
