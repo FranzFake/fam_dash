@@ -20,15 +20,12 @@
   font-weight: 700;
 }
 #mobile-logo {
-  display: grid;
-  place-items: center;
+  display: block;
+  flex-shrink: 0;
   width: 36px;
   height: 36px;
   border-radius: 11px;
-  color: var(--accent);
-  background: var(--soft);
 }
-#mobile-logo .icon { width: 20px; height: 20px; }
 .mobile-content { flex: 1; padding: 16px var(--mobile-gutter) 32px; }
 .mobile-heading { margin-bottom: 22px; }
 .mobile-heading h1 { font-size: clamp(30px, 9vw, 38px); line-height: 1.12; letter-spacing: -.04em; }
@@ -201,23 +198,26 @@
   z-index: 4;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 6px;
-  padding: 7px var(--mobile-gutter) calc(7px + env(safe-area-inset-bottom));
-  background: var(--panel);
-  border-top: 1px solid var(--line);
+  gap: 4px;
+  padding: 3px var(--mobile-gutter) calc(3px + env(safe-area-inset-bottom));
+  background: #292c30;
+  border-top: 1px solid #42474e;
 }
 .mobile-nav a {
   display: grid;
   place-items: center;
   align-content: center;
-  gap: 4px;
-  min-height: 52px;
-  border-radius: 12px;
-  font-size: 13px;
+  gap: 2px;
+  min-height: 44px;
+  border-radius: 8px;
+  font-size: 11px;
+  line-height: 1.2;
   font-weight: 650;
-  color: var(--muted);
+  color: #d2d7de;
 }
-.mobile-nav a[aria-current="page"] { color: var(--accent); background: var(--soft); }
+.mobile-nav .icon { width: 18px; height: 18px; }
+.mobile-nav a[aria-current="page"] { color: #b7e4ff; background: #3a414a; }
+.mobile-nav a:focus-visible { outline: 2px solid #b7e4ff; outline-offset: -2px; }
 .mobile-app button:disabled { opacity: .58; cursor: default; }
 #modal { max-width: calc(var(--mobile-max) - 32px); padding: 17px; max-height: calc(100dvh - 30px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
 #modal .dialog-head { margin-bottom: 12px; }
@@ -262,5 +262,5 @@
   cursor: pointer;
 }
 #modal form[data-mobile] .form-actions { margin-top: 0; }
-#toast { bottom: calc(78px + env(safe-area-inset-bottom)); width: max-content; max-width: calc(100% - 32px); }
+#toast { bottom: calc(63px + env(safe-area-inset-bottom)); width: max-content; max-width: calc(100% - 32px); }
 @media (max-width: 360px) { :root { --mobile-gutter: 15px; } }

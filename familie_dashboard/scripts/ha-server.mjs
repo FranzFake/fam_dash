@@ -16,6 +16,7 @@ import { createPhotoNotifications } from './photo-notifications.mjs';
 import { createCalendarSubscriptionsApi } from './calendar-subscriptions-api.mjs';
 import { createCamerasApi } from './cameras-api.mjs';
 import { createHaShoppingApi } from './ha-shopping-api.mjs';
+import { createAlexaRadioApi } from './alexa-radio-api.mjs';
 
 const base = '/local/familie/';
 const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.svg': 'image/svg+xml', '.txt': 'text/plain; charset=utf-8' };
@@ -41,7 +42,8 @@ export async function createHaServer({ root, options = {}, supervisorIp, fetchIm
   const subscriptions = createCalendarSubscriptionsApi({ connectionStore, authorizeSettings: organizer.authorizeSettings });
   const cameras = createCamerasApi({connectionStore,authorizeSettings:organizer.authorizeSettings,isLocked:display.isLocked});
   const shopping = createHaShoppingApi({connectionStore,fetchImpl,supervisorToken,Socket,authorizeSettings:organizer.authorizeSettings,isLocked:display.isLocked});
-  const handlers = [display, notifications, cameras, shopping, createAppSettingsApi({ connectionStore }), organizer, subscriptions, createWasteApi({connectionStore,fetchImpl,authorizeSettings:organizer.authorizeSettings,calendar:icloud}), createWebUntisApi({ fetchImpl, connectionStore, authorizeSettings: organizer.authorizeSettings }), icloud,
+  const radio = createAlexaRadioApi({connectionStore,fetchImpl,supervisorToken,authorizeSettings:organizer.authorizeSettings,isLocked:display.isLocked});
+  const handlers = [display, notifications, cameras, shopping, radio, createAppSettingsApi({ connectionStore }), organizer, subscriptions, createWasteApi({connectionStore,fetchImpl,authorizeSettings:organizer.authorizeSettings,calendar:icloud}), createWebUntisApi({ fetchImpl, connectionStore, authorizeSettings: organizer.authorizeSettings }), icloud,
     createGoogleTilesApi({ fetchImpl, apiKey: keys.google_tiles_key || keys.google_routes_key }),
     createGoogleRoutesApi({ fetchImpl, apiKey: keys.google_routes_key })];
   const directAccess = createDirectAccess({

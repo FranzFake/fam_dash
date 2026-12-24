@@ -1,6 +1,6 @@
 {
   "name": "familien-dashboard",
-  "version": "1.4.2",
+  "version": "1.4.3",
   "private": true,
   "type": "module",
   "description": "Familien-Dashboard mit Kalendern, Wetterdiagramm, Stundenplänen, Notizen, Aufgaben und Einkaufslisten.",

@@ -69,6 +69,8 @@ Zum Einkaufen außerhalb des Heimnetzes braucht das iPhone eine Verbindung ins H
 
 Wenn zwei Listen gleich heißen, prüfe unter **Einstellungen → Geräte & Dienste → Alexa Devices → Entitäten** die `todo.*`-ID und wähle diese im Familien-Dashboard aus. Eine Zuordnung zu einem Echo ist nicht nötig. Falls ein per Sprache hinzugefügter Artikel fehlt, prüfe zuerst, ob er in Home Assistant in genau dieser Liste erscheint.
 
+Beim Abhaken oder Wiederöffnen wechselt der Artikel sofort in den entsprechenden Abschnitt. **Wird synchronisiert …** erscheint, bis Home Assistant geantwortet hat. Bei einem Fehler zeigt die App eine Meldung und kehrt zum zuletzt von Home Assistant erhaltenen Stand zurück.
+
 Die bisherigen lokalen Listen und Artikel bleiben erhalten. Sie werden nicht automatisch zu Alexa kopiert. Wenn du alle Verknüpfungen entfernst, erscheinen sie wieder.
 
 Auch bei Alexa-Artikeln kannst du im Dashboard Anzahl, Gewicht, Volumen, Typ, Marke und weitere Eigenschaften eintragen. Öffne dazu den Artikel über das Stiftsymbol oder ergänze die Angaben beim Hinzufügen. Das Add-on speichert sie zur Artikel-UID und zeigt sie auf beiden Dashboard-Ansichten. Sie werden beim Verschieben mitgenommen und bleiben als Vorschlag für denselben Artikelnamen erhalten, wenn der Eintrag gelöscht wird. Alexa und Home Assistant erhalten nur die Felder, die ihre To-do-Entität unterstützt; die zusätzlichen Eigenschaften bleiben im Familien-Dashboard.
@@ -116,6 +118,12 @@ Sperrstatus und PIN bleiben bei App-Neustarts erhalten. Nach einem Home-Assistan
 Beim Einschalten des Bildschirms wechselt das Dashboard zur Kalenderansicht. Dafür in Fully Kiosk unter **Advanced Web Settings → Enable JavaScript Interface** die JavaScript-Schnittstelle (Fully PLUS) aktivieren. Die Schnittstelle nur für vertrauenswürdige Webseiten verwenden. Bei aktivierter Displaysperre erscheint der Kalender nach der PIN-Eingabe.
 
 Falls Fully Kiosk beim Aufwachen vor der Webseite noch kurz eine helle Fläche zeigt, unter **Advanced Web Settings → Default Webview Background Color** die Farbe `#10151E` einstellen.
+
+## Alexa und Radio Fritz am Wanddashboard
+
+Unter **Einstellungen → Allgemein → Alexa und Radio** den vorhandenen Home-Assistant-Media-Player (`media_player.…`) auswählen, der direkte Audio-URLs auf dem Echo wiedergeben kann, und **Media Player speichern**. Bei Bedarf für die Lautstärke die Alexa-Devices-Entität des Echo separat auswählen. Deren Medienstart ruft Musikdienste nach Namen auf und eignet sich nicht für die direkte Stream-Adresse.
+
+Über **Deaktivieren** in der Navigation erscheinen zwei Tasten. Die Fritz-Taste setzt die Lautstärke auf 25 % und startet die MP3-Adresse aus dem [Fritz-Liveangebot der ARD Audiothek](https://www.ardaudiothek.de/radio/rbb/fritz/). Die An/Aus-Taste stoppt die laufende Wiedergabe, setzt pausierte Medien fort, wenn der Player das unterstützt, oder startet Fritz. Der Echo bleibt eingeschaltet. Das [Fritz-Senderlogo](https://www.fritz.de/) stammt vom rbb.
 
 ## Kamera-Livebilder
 

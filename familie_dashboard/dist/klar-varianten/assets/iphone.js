@@ -22,8 +22,8 @@ const confirmationDate = new Intl.DateTimeFormat('de-DE', { dateStyle: 'medium',
 const shoppingModes = ['categories', 'lists', 'market'];
 const preferenceKey = 'family-dashboard:iphone-shopping:v1';
 const tabs = [
-  { hash: '#hinweise', section: $('#mobile-notices'), name: 'Hinweise', symbol: 'notes' },
   { hash: '#einkauf', section: shoppingSection, name: 'Einkauf', symbol: 'shopping' },
+  { hash: '#hinweise', section: $('#mobile-notices'), name: 'Hinweise', symbol: 'notes' },
   { hash: '#einstellungen', section: $('#mobile-settings'), name: 'Einstellungen', symbol: 'settings' }
 ];
 let saved = {};
@@ -321,7 +321,6 @@ document.addEventListener('click', async event => {
 });
 
 $('#mobile-refresh').onclick = () => location.reload();
-$('#mobile-logo').innerHTML = icon('home');
 $('.mobile-compose').insertAdjacentHTML('afterbegin', icon('plus'));
 $('.mobile-add-article').insertAdjacentHTML('afterbegin', icon('plus'));
 for (const tab of tabs) {

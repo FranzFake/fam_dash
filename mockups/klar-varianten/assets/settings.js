@@ -31,6 +31,7 @@ import { attachPhotoNotificationSettings } from './photo-notification-settings.j
 import { attachCalendarSubscriptions } from './calendar-subscription-settings.js';
 import { attachCameraSettings } from './camera-settings.js';
 import { initHaShoppingSettings } from './ha-shopping-settings.js';
+import { attachAlexaRadioSettings } from './alexa-radio-settings.js';
 
 let unlocked = false, lockTimer;
 initHaShoppingSettings({desktop:true});
@@ -69,6 +70,7 @@ function render() {
     attachWebUntisNoticeSettings(form);
     attachWasteSettings(form);
     attachDisplaySettings(form);
+    attachAlexaRadioSettings(form);
     attachPhotoNotificationSettings(form);
     submit.disabled = true;
     loadTimetableSettings(form).then(() => {

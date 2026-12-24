@@ -18,6 +18,7 @@ import { createCalendarSubscriptionsApi } from './calendar-subscriptions-api.mjs
 import { createCamerasApi } from './cameras-api.mjs';
 import { withDashboardVersion } from './dashboard-version.mjs';
 import { createHaShoppingApi } from './ha-shopping-api.mjs';
+import { createAlexaRadioApi } from './alexa-radio-api.mjs';
 
 try { loadServerEnvironment(); }
 catch (error) { console.error(error.message); process.exit(1); }
@@ -37,6 +38,7 @@ const shopping = createHaShoppingApi({connectionStore,authorizeSettings:organize
 const webuntis = createWebUntisApi({connectionStore, authorizeSettings: organizer.authorizeSettings});
 const subscriptions = createCalendarSubscriptionsApi({ connectionStore, authorizeSettings: organizer.authorizeSettings });
 const display = createDisplayControlApi({connectionStore,authorizeSettings:organizer.authorizeSettings,revokeSettings:organizer.revokeSettings});
+const radio = createAlexaRadioApi({connectionStore,authorizeSettings:organizer.authorizeSettings,isLocked:display.isLocked});
 const cameras = createCamerasApi({connectionStore,authorizeSettings:organizer.authorizeSettings,isLocked:display.isLocked});
 const notifications = createPhotoNotifications({connectionStore,authorizeSettings:organizer.authorizeSettings,isLocked:display.isLocked});
 const waste = createWasteApi({connectionStore,authorizeSettings:organizer.authorizeSettings,calendar:icloud});
@@ -56,6 +58,7 @@ const server = http.createServer(async (req, res) => {
     if (await appSettings(req, res, url)) return;
     if (await organizer(req, res, url)) return;
     if (await shopping(req, res, url)) return;
+    if (await radio(req, res, url)) return;
     if (await subscriptions(req, res, url)) return;
     if (await waste(req, res, url)) return;
     if (await webuntis(req, res, url)) return;

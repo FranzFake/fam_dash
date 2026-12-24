@@ -6,38 +6,41 @@ import { shoppingFields, readShoppingFields, shoppingRowText, shoppingDetailText
 
 let selected='';
 const lastTargets=new WeakMap();
-const expanded=new Set(), pending=new Set();
+const expanded=new Set(), pendingStatuses=new Map();
 const modal=()=>document.getElementById('modal');
 const lists=()=>haShopping.value?.lists || [];
 const liveList=id=>lists().find(list=>list.id===id);
 const statusOf = list => list.sync==='live' ? 'Live synchronisiert' : list.sync==='poll' ? 'Regelmäßige Aktualisierung' : 'Verbindung unterbrochen';
 const can=(list,action)=>list?.available && !haShopping.error && list.features[action];
-const itemKey=(id,uid)=>JSON.stringify([id,uid]);
+const redraw=()=>window.dispatchEvent(new Event('ha-shopping'));
 const hasDate=item=>item.due && /^\d{4}-\d{2}-\d{2}$/.test(item.due);
 const targets=(source,item)=>lists().filter(other=>other.id!==source.id && can(other,'add') && (!item.description || other.features.description) &&
   (!item.due || other.features[hasDate(item)?'dueDate':'dueTime']) && (item.status!=='completed' || other.features.update));
 const suggestions=()=>[...(haShopping.value?.shoppingPresets || []),...store.data.shoppingPresets];
 
-function itemRow(list,item) {
-  const completed=item.status==='completed', busy=pending.has(itemKey(list.id,item.uid)), editable=list.available && !haShopping.error;
+function itemRow(list,item,completed,busy) {
+  const editable=list.available && !haShopping.error;
   const {title,details}=shoppingRowText({...item,title:item.summary});
   const descriptions=[details,item.description].filter(Boolean);
   const content=`<span><strong>${esc(title)}</strong>${descriptions.map(line=>`<small>${esc(line)}</small>`).join('')}</span>`;
-  return `<li class="ha-shop-item ${completed?'is-done':''}">${can(list,'update')
+  return `<li class="ha-shop-item ${completed?'is-done':''}"${busy?' aria-busy="true"':''}>${can(list,'update')
     ? `<button type="button" class="ha-shop-check" data-ha-action="status" data-list="${esc(list.id)}" data-uid="${esc(item.uid)}" aria-label="${esc([title,...descriptions].join(', '))} ${completed?'wieder öffnen':'abhaken'}" aria-pressed="${completed}" ${busy?'disabled':''}><i aria-hidden="true">${completed?icon('check'):''}</i>${content}</button>`
     : `<div class="ha-shop-check"><i aria-hidden="true">${completed?icon('check'):''}</i>${content}</div>`}
     ${editable?`<button type="button" class="icon-button" data-ha-action="edit" data-list="${esc(list.id)}" data-uid="${esc(item.uid)}" aria-label="${esc(item.summary)} verwalten" ${busy?'disabled':''}>${icon('edit')}</button>`:''}</li>`;
 }
 
 function listCard(list,showDone) {
-  const open=list.items.filter(item=>item.status==='needs_action'), done=list.items.filter(item=>item.status==='completed');
+  // Only the displayed status changes early. Server snapshots and item versions stay authoritative.
+  const changes=pendingStatuses.get(list.id), open=[], done=[];
+  for (const item of list.items) ((changes?.get(item.uid) ?? item.status)==='completed' ? done : open).push(item);
+  const rows=(items,completed)=>items.map(item=>itemRow(list,item,completed,Boolean(changes?.has(item.uid)))).join('');
   const id=esc(list.id), color=/^#[0-9a-f]{6}$/i.test(list.color)?list.color:'#315fe9';
   return `<section class="ha-shop-card" style="--ha-list-color:${color}">
-    <header><span class="ha-shop-symbol">${icon(list.icon)}</span><div><h2>${esc(list.name)}</h2><p>${open.length} offen · ${esc(statusOf(list))}</p></div>
+    <header><span class="ha-shop-symbol">${icon(list.icon)}</span><div><h2>${esc(list.name)}</h2><p>${open.length} offen · <span role="status">${changes?.size?'Wird synchronisiert …':esc(statusOf(list))}</span></p></div>
     ${can(list,'add')?`<button type="button" data-ha-action="add" data-list="${id}" aria-label="Artikel zu ${esc(list.name)} hinzufügen">${icon('plus')} Artikel</button>`:''}</header>
-    ${open.length?`<ul>${open.map(item=>itemRow(list,item)).join('')}</ul>`:`<p class="ha-shop-empty">${list.available?'Keine offenen Artikel.':'Kein aktueller Stand verfügbar.'}</p>`}
-    ${showDone && done.length?`<details data-ha-done="${id}" ${expanded.has(list.id)?'open':''}><summary>Erledigt · ${done.length}</summary><ul>${done.map(item=>itemRow(list,item)).join('')}</ul></details>`:''}
-    ${can(list,'remove') && done.length?`<button type="button" class="text-button" data-ha-action="clear" data-list="${id}">Erledigte löschen</button>`:''}</section>`;
+    ${open.length?`<ul>${rows(open,false)}</ul>`:`<p class="ha-shop-empty">${list.available?'Keine offenen Artikel.':'Kein aktueller Stand verfügbar.'}</p>`}
+    ${showDone && done.length?`<details data-ha-done="${id}" ${expanded.has(list.id)?'open':''}><summary>Erledigt · ${done.length}</summary><ul>${rows(done,true)}</ul></details>`:''}
+    ${can(list,'remove') && done.length?`<button type="button" class="text-button" data-ha-action="clear" data-list="${id}" ${changes?.size?'disabled':''}>Erledigte löschen</button>`:''}</section>`;
 }
 
 export function renderHaShopping(root,{mode='lists',showDone=true}={}) {
@@ -74,16 +77,24 @@ export function renderHaShopping(root,{mode='lists',showDone=true}={}) {
     if (!list?.available || haShopping.error) return;
     const item=list.items.find(row=>row.uid===button.dataset.uid);
     const action=button.dataset.haAction;
+    const changes=pendingStatuses.get(list.id);
+    if (item && changes?.has(item.uid)) return;
     if (action==='status' && item && can(list,'update')) {
-      const key=itemKey(list.id,item.uid);
-      if (pending.has(key)) return;
-      pending.add(key);draw();
-      try {await haShopping.change({operation:'status',entity:list.id,uid:item.uid,expected:item.expected,status:item.status==='completed'?'needs_action':'completed'});}
+      const status=item.status==='completed'?'needs_action':'completed';
+      const updates=changes || new Map();
+      updates.set(item.uid,status);
+      pendingStatuses.set(list.id,updates);
+      redraw();
+      try {await haShopping.change({operation:'status',entity:list.id,uid:item.uid,expected:item.expected,status});}
       catch (error) {toast(error.message);void haShopping.refresh();}
-      finally {pending.delete(key);draw();}
+      finally {
+        updates.delete(item.uid);
+        if (!updates.size) pendingStatuses.delete(list.id);
+        redraw();
+      }
     } else if (action==='add' && can(list,'add')) openItem(list,undefined);
     else if (action==='edit' && item) openItem(list,item);
-    else if (action==='clear' && can(list,'remove')) openClear(list);
+    else if (action==='clear' && can(list,'remove') && !changes?.size) openClear(list);
   };
 }
 

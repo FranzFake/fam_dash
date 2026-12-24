@@ -1,5 +1,9 @@
 # Änderungen
 
+## 1.4.3
+
+- iPhone-Ansicht, Einkaufslisten, Kamera-Popup und Radio Fritz.
+
 ## 1.4.2
 
 - Kamera-Livestream als Popup.

@@ -45,29 +45,20 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Familie">
   <title>Familie · iPhone</title>
-  <link rel="icon" href="./assets/iphone-icon.png" type="image/png">
-  <link rel="apple-touch-icon" href="./assets/iphone-icon.png">
+  <link rel="icon" href="./assets/iphone-icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" sizes="180x180" href="./assets/iphone-icon.png?v=2">
   <link rel="stylesheet" href="./assets/styles.css">
   <link rel="stylesheet" href="./assets/iphone.css">
 </head>
 <body>
   <div id="app" class="mobile-app">
-    <header class="mobile-brand"><span id="mobile-logo" aria-hidden="true"></span><p>Familien-Dashboard</p></header>
+    <header class="mobile-brand"><img id="mobile-logo" src="./assets/iphone-icon.svg" width="36" height="36" alt=""><p>Familien-Dashboard</p></header>
     <main class="mobile-content">
       <div class="mobile-status" id="mobile-status" hidden>
         <p role="status" id="mobile-status-text"></p>
         <button type="button" id="mobile-refresh">Neu laden</button>
       </div>
-      <section id="mobile-notices" aria-labelledby="notes-title">
-        <header class="mobile-heading">
-          <h1 id="notes-title">Hinweise</h1>
-          <p>Nachrichten für euer Wanddisplay.</p>
-        </header>
-        <button class="mobile-compose primary" type="button" data-action="add-note">Hinweis schreiben</button>
-        <h2 class="mobile-list-heading">Am Dashboard</h2>
-        <div class="mobile-notes" id="mobile-notes"></div>
-      </section>
-      <section id="mobile-shopping" aria-labelledby="shopping-title" hidden>
+      <section id="mobile-shopping" aria-labelledby="shopping-title">
         <header class="mobile-heading">
           <h1 id="shopping-title">Einkauf</h1>
           <p>Die gemeinsame Liste für unterwegs.</p>
@@ -81,6 +72,15 @@
           <p class="mobile-error" id="mobile-shopping-error" role="alert" hidden></p>
           <div id="mobile-lists" class="mobile-lists"></div>
         </div>
+      </section>
+      <section id="mobile-notices" aria-labelledby="notes-title" hidden>
+        <header class="mobile-heading">
+          <h1 id="notes-title">Hinweise</h1>
+          <p>Nachrichten für euer Wanddisplay.</p>
+        </header>
+        <button class="mobile-compose primary" type="button" data-action="add-note">Hinweis schreiben</button>
+        <h2 class="mobile-list-heading">Am Dashboard</h2>
+        <div class="mobile-notes" id="mobile-notes"></div>
       </section>
       <section id="mobile-settings" aria-labelledby="settings-title" hidden>
         <header class="mobile-heading">
@@ -127,8 +127,8 @@
       </section>
     </main>
     <nav class="mobile-nav" aria-label="iPhone-Menü">
-      <a href="#hinweise" aria-current="page">Hinweise</a>
-      <a href="#einkauf">Einkauf</a>
+      <a href="#einkauf" aria-current="page">Einkauf</a>
+      <a href="#hinweise">Hinweise</a>
       <a href="#einstellungen">Einstellungen</a>
     </nav>
   </div>
