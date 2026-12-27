@@ -11,6 +11,7 @@ export function alexaRadioFields() {
     </div>
     <p class="hint" data-radio-hacs hidden>Alexa Media Player muss auf deiner Home-Assistant-Instanz bereits eingerichtet sein.</p>
     <label class="field">Lautstärke des Echo<select data-radio-volume disabled><option value="">Derselbe Player</option></select></label>
+    <p class="hint">Radio Fritz stellt diese Entität vor dem Start über Home Assistant auf 25 %. Wähle hier den Echo aus, wenn du oben eine andere Entität für die Wiedergabe gewählt hast.</p>
     <label class="field-row radio-volume-option"><input type="checkbox" data-radio-show-volume checked disabled> Lautstärkeregler im Widget anzeigen</label>
     <div class="field-row"><button type="button" data-radio-save disabled>Media Player speichern</button><button type="button" data-radio-reload>Media Player neu laden</button></div>
     <p class="hint" role="status" data-radio-status></p>`;

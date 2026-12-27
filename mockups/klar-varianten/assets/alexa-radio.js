@@ -23,7 +23,7 @@ export function radioWidget() {
     <label class="nav-media-volume" data-radio-volume-row hidden>${icon('volume')}<input type="range" min="0" max="100" step="1" value="25" aria-label="Alexa-Lautstärke" data-radio-level><span data-radio-percent></span></label>
     <div class="nav-media-actions">
       <button type="button" data-alexa-radio="stop" title="Wiedergabe auf Alexa stoppen">${icon('power')}<span>Aus</span></button>
-      <button type="button" data-alexa-radio="fritz" title="Radio Fritz auf Alexa starten"><img src="${logo}" alt="" width="22" height="22"><span>Radio Fritz</span></button>
+      <button type="button" data-alexa-radio="fritz" title="Radio Fritz auf Alexa mit 25 % Lautstärke starten"><img src="${logo}" alt="" width="22" height="22"><span>Radio Fritz</span></button>
     </div>
   </section>`;
 }
@@ -92,7 +92,7 @@ async function control(action, level) {
       navigateApp('./einstellungen.html#alexa-radio-settings'); return;
     }
     await alexaRadio('control', { value: action === 'volume' ? { action, level } : { action } });
-    if (action !== 'volume') toast(action === 'fritz' ? 'Radio Fritz angefordert.' : 'Stopp an Alexa gesendet.');
+    if (action !== 'volume') toast(action === 'fritz' ? 'Radio Fritz bei 25 % angefordert.' : 'Stopp an Alexa gesendet.');
     clearTimeout(refreshTimer);
     refreshTimer = setTimeout(refreshVisible, 900);
   } catch (error) { toast(error.message); }

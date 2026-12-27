@@ -4,6 +4,7 @@ const prefix = '/local/familie/api/alexa-radio/';
 const entityId = /^media_player\.[a-z0-9_]{1,200}$/;
 const deviceId = /^[a-f0-9]{32}$/;
 const FRITZ_COMMAND = 'Spiele Radio Fritz vom RBB von ARD Sounds';
+const FRITZ_VOLUME_LEVEL = 0.25;
 const DEVICES_TEMPLATE = "{% set ns = namespace(players=[]) %}{% for item in integration_entities('alexa_devices') if item.startswith('media_player.') %}{% set ns.players = ns.players + [{'id': item, 'deviceId': device_id(item)}] %}{% endfor %}{{ ns.players | to_json }}";
 const VOLUME_SET = 4, PLAY_MEDIA = 512, STOP = 4096;
 const activeStates = ['playing', 'buffering', 'paused'];
@@ -223,8 +224,15 @@ export function createAlexaRadioApi({ connectionStore, authorizeSettings, isLock
             }
           } else {
             requireVoice();
-            const output = volumeEntity === entity ? player : await state(volumeEntity, true);
-            if (supports(output, VOLUME_SET)) await media('volume_set', { volume_level: 0.25 }, volumeEntity);
+            try {
+              const output = volumeEntity === entity ? player : await state(volumeEntity, true);
+              if (!available(output)) throw fail('Die Lautstärke-Entität des Echo ist gerade nicht verfügbar.', 503);
+              if (!supports(output, VOLUME_SET)) throw fail('Wähle unter „Lautstärke des Echo“ eine Home-Assistant-Entität mit Lautstärkeregelung.', 409);
+              await media('volume_set', { volume_level: FRITZ_VOLUME_LEVEL }, volumeEntity);
+            } catch (error) {
+              if (error.status !== 502) throw error;
+              throw fail('Home Assistant konnte die Lautstärke des Echo nicht auf 25 % stellen. Radio Fritz wurde nicht gestartet.', 502);
+            }
             await voice(FRITZ_COMMAND);
           }
           send(res, 200, { action });

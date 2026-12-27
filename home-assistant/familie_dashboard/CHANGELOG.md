@@ -1,5 +1,9 @@
 # Änderungen
 
+## 1.4.5
+
+- Radio Fritz stellt vor dem Start über Home Assistant die Lautstärke des Echo auf 25 %.
+
 ## 1.4.4
 
 - Alexa-Mediaplayer, Deaktivieren in der Kopfleiste und korrigierte 10-Tage-Wettervorhersage.
