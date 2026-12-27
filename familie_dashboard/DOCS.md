@@ -103,7 +103,7 @@ In der eigenen Installation bleibt zu prüfen: Einen Artikel per Alexa hinzufüg
 
 Unter **Einstellungen → Allgemein → Displaysperre** die Bildschirm-Entität der Fully-Kiosk-Integration auswählen, eine eigene vierstellige Display-PIN vergeben und **Displaysperre speichern** drücken. Die Display-PIN ist unabhängig von der Einstellungs-PIN.
 
-**Deaktivieren** sperrt alle Dashboard-Ansichten und schaltet das ausgewählte Display aus. Nach dem Aufwecken öffnet eine Berührung das PIN-Ziffernfeld. Das Gerät muss das Aufwecken durch Berührung unterstützen.
+Das Ein/Aus-Symbol **Deaktivieren** oben rechts neben den Darstellungstasten sperrt alle Dashboard-Ansichten und schaltet das ausgewählte Display aus. Nach dem Aufwecken öffnet eine Berührung das PIN-Ziffernfeld. Das Gerät muss das Aufwecken durch Berührung unterstützen.
 
 Die App stellt die Statusentität `binary_sensor.familien_dashboard_gesperrt` bereit: `on` bedeutet gesperrt, `off` bedeutet aktiv. Die Bewegungsautomation darf den Bildschirm nur bei `off` schalten. Dafür vor den Bildschirmaktionen diese Bedingung ergänzen und nach Wartezeiten erneut prüfen:
 
@@ -121,9 +121,13 @@ Falls Fully Kiosk beim Aufwachen vor der Webseite noch kurz eine helle Fläche z
 
 ## Alexa und Radio Fritz am Wanddashboard
 
-Unter **Einstellungen → Allgemein → Alexa und Radio** den vorhandenen Home-Assistant-Media-Player (`media_player.…`) auswählen, der direkte Audio-URLs auf dem Echo wiedergeben kann, und **Media Player speichern**. Bei Bedarf für die Lautstärke die Alexa-Devices-Entität des Echo separat auswählen. Deren Medienstart ruft Musikdienste nach Namen auf und eignet sich nicht für die direkte Stream-Adresse.
+Unter **Einstellungen → Allgemein → Alexa und Radio** die Integration **Alexa Devices** und die Medienplayer-Entität (`media_player.…`) des gewünschten Echo wählen. Die Alexa-Geräte-ID wird nach Möglichkeit automatisch ergänzt. Falls das Feld leer bleibt, in Home Assistant unter **Entwicklerwerkzeuge → Aktionen → Alexa Devices: Textbefehl senden** den Echo auswählen und die `device_id` aus der YAML-Ansicht kopieren. Mit **Media Player speichern** übernehmen. Nach einem Wechsel von der vorherigen Radio-Anbindung die Medienplayer-Entität des Echo und die Geräte-ID prüfen.
 
-Über **Deaktivieren** in der Navigation erscheinen zwei Tasten. Die Fritz-Taste setzt die Lautstärke auf 25 % und startet die MP3-Adresse aus dem [Fritz-Liveangebot der ARD Audiothek](https://www.ardaudiothek.de/radio/rbb/fritz/). Die An/Aus-Taste stoppt die laufende Wiedergabe, setzt pausierte Medien fort, wenn der Player das unterstützt, oder startet Fritz. Der Echo bleibt eingeschaltet. Das [Fritz-Senderlogo](https://www.fritz.de/) stammt vom rbb.
+Das Widget unten in der Navigation zeigt den Wiedergabestatus des Echo sowie Titel, Interpret, Album und Cover, sofern Home Assistant diese liefert. Es fragt Home Assistant regelmäßig ab und zeigt auch per Alexa-Sprachbefehl gestartete Wiedergabe an, sobald die Integration sie gemeldet hat. Cover werden über den Home-Assistant-Bildendpunkt geladen. Bei fehlendem Cover erscheint das Fritz-Logo, wenn die Metadaten den Sender erkennen lassen, oder ein Lautsprechersymbol. Das [Fritz-Senderlogo](https://www.fritz.de/) stammt vom rbb.
+
+**Radio Fritz** sendet „Spiele Radio Fritz vom RBB von ARD Sounds“ an Alexa. Wenn der Lautsprecher die Einstellung unterstützt, setzt das Dashboard vorher die Lautstärke auf 25 %. Unter **Lautstärke des Echo** lässt sich bei Bedarf eine getrennte Entität auswählen. Der Regler ist optional. **Aus** stoppt die Wiedergabe über `media_player.media_stop` oder den Sprachbefehl „Stopp“; der Echo bleibt eingeschaltet.
+
+Wenn **Alexa Media Player (HACS)** bereits in Home Assistant eingerichtet ist, lässt sich diese Integration stattdessen auswählen. Dabei gehen die Sprachbefehle als `media_player.play_media` mit dem Typ `custom` an die gewählte Entität. Beide Integrationen verwenden den Alexa-Sprachbefehl ohne direkte Stream-Adresse.
 
 ## Kamera-Livebilder
 

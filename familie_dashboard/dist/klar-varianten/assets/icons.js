@@ -15,6 +15,8 @@ const paths = {
   calculator: '<rect x="5" y="2" width="14" height="20" rx="3"/><path d="M8 5h8v4H8zM8 13h1m6 0h1m-8 4h1m6 0h1"/>',
   ball: '<circle cx="12" cy="12" r="10"/><path d="m12 7 5 4-2 6H9l-2-6 5-4Zm0 0V2m5 9 5-2m-7 8 3 3M9 17l-3 3m1-9L2 9"/>',
   music: '<path d="M9 18V5l12-2v13M9 9l12-2"/><ellipse cx="5.5" cy="18" rx="3.5" ry="3"/><ellipse cx="17.5" cy="16" rx="3.5" ry="3"/>',
+  speaker: '<rect x="5" y="2" width="14" height="20" rx="3"/><circle cx="12" cy="14" r="3.5"/><path d="M12 7h.01" stroke-width="3"/>',
+  volume: '<path d="M3 9h4l5-4v14l-5-4H3V9Zm12 0a4 4 0 0 1 0 6m3-9a8 8 0 0 1 0 12"/>',
   palette: '<path d="M12 3a9 9 0 1 0 0 18h2a2 2 0 0 0 0-4h-1a2 2 0 0 1 0-4h4a4 4 0 0 0 4-4c0-4-5-6-9-6Z"/><path d="M7 8h.01M12 6h.01M17 8h.01M5 13h.01" stroke-width="3"/>',
   leaf: '<path d="M20 3C6 2 1 9 6 16c7 7 16 1 14-13ZM4 21l12-12M8 17v-5m4 1h5"/>',
   rolling: '<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M7 2v4m10-4v4M3 9h18M7 15h10m-3-3 3 3-3 3"/>',

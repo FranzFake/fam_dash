@@ -223,6 +223,7 @@ document.addEventListener('click', event => {
   if (a === 'tasks' || a === 'shopping') navigateApp(a === 'tasks' ? './aufgaben.html' : './einkauf.html');
   if (a === 'settings') settings();
   if (a === 'weather' || a === 'weather-radar') openWeatherDialog({ radar: a === 'weather-radar' });
+  if (a === 'weather-forecast') openWeatherDialog({ forecast: true });
   if (a === 'weather-refresh') weatherFeed.load(data().settings.location, { force: true });
   if (a === 'home') { const url = safeUrl(data().settings.homeUrl); if (data().settings.homeUrl && url) window.open(url, '_blank', 'noopener,noreferrer'); else settings(); }
 });

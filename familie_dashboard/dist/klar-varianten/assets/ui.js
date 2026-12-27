@@ -15,4 +15,4 @@ export function initDialogs() {
   $('#modal').addEventListener('click', event => { if (event.target === $('#modal')) { const r = $('#modal').getBoundingClientRect(); if (event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom) closeDialog(); } });
 }
 export function safeUrl(value) { try { const u = new URL(value, location.origin); return ['http:', 'https:'].includes(u.protocol) && !u.username && !u.password ? u.href : ''; } catch { return ''; } }
-export const themeControls = () => `${iconBtn('dim', 'dim', 'Langsames Abdunkeln vorführen')}${iconBtn('theme', 'moon', 'Zum Nachtmodus wechseln')}`;
+export const themeControls = () => `${iconBtn('dim', 'dim', 'Langsames Abdunkeln vorführen')}${iconBtn('theme', 'moon', 'Zum Nachtmodus wechseln')}${iconBtn('shell-deactivate', 'power', 'Deaktivieren: Display ausschalten und mit PIN sperren')}`;

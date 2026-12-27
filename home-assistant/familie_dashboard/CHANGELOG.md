@@ -1,5 +1,9 @@
 # Änderungen
 
+## 1.4.4
+
+- Alexa-Mediaplayer, Deaktivieren in der Kopfleiste und korrigierte 10-Tage-Wettervorhersage.
+
 ## 1.4.3
 
 - iPhone-Ansicht, Einkaufslisten, Kamera-Popup und Radio Fritz.

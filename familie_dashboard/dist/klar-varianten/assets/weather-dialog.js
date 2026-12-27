@@ -6,15 +6,16 @@ import { dialog } from './ui.js';
 
 let active;
 
-export function openWeatherDialog({ radar = false } = {}) {
+export function openWeatherDialog({ radar = false, forecast = false } = {}) {
   active?.();
-  dialog(radar ? 'Regen heute' : 'Wetter', `<div data-weather-popup>${radar ? '<div data-weather-radar></div>' : ''}<div data-weather-dialog></div></div>`, true);
+  const heading = radar ? 'Regen heute' : forecast ? 'Wettervorhersage' : 'Wetter heute';
+  dialog(heading, `<div data-weather-popup>${radar ? '<div data-weather-radar></div>' : ''}<div data-weather-dialog></div></div>`, true);
   const modal = document.querySelector('#modal'), root = modal.querySelector('[data-weather-popup]');
   const radarHost = root.querySelector('[data-weather-radar]'), details = root.querySelector('[data-weather-dialog]');
   let radarView, radarKey, disposed = false;
   function update(state) {
     if (disposed || !root.isConnected || !modal.open) return;
-    details.innerHTML = weatherDetails(state);
+    details.innerHTML = weatherDetails(state, { forecast });
     if (!radarHost) return;
     const location = state.data?.location, timeZone = state.data?.timezone || 'Europe/Berlin';
     const key = JSON.stringify([radarLocation(location), location?.label, timeZone]);
