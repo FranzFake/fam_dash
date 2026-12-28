@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="de" style="background-color:#10151e;color:#dbe3ef;color-scheme:dark">
+<html lang="de" class="mobile-page" style="background-color:#10151e;color:#dbe3ef;color-scheme:dark">
 <head>
   <meta charset="utf-8">
   <meta name="color-scheme" content="dark">
@@ -8,7 +8,7 @@
   const root = document.documentElement;
   // Cover all content before any app module runs. Only the server can release
   // this gate; device caches never decide whether the dashboard is unlocked.
-  if (!root.hasAttribute('data-dashboard-host')) {
+  if (!root.hasAttribute('data-dashboard-host') && !root.classList.contains('mobile-page')) {
     root.dataset.displayLock = 'pending';
     const lockStyle = document.createElement('style');
     lockStyle.textContent = 'html[data-display-lock="pending"],html[data-display-lock="pending"] body{background:var(--display-pending-canvas,#10151e)!important}html[data-display-lock="locked"],html[data-display-lock="locked"] body{background:#000!important;color-scheme:dark!important}html[data-display-lock] body>:not(#display-lock){visibility:hidden!important}';
@@ -51,22 +51,26 @@
   <link rel="stylesheet" href="./assets/iphone.css">
 </head>
 <body>
-  <div id="app" class="mobile-app">
-    <header class="mobile-brand"><img id="mobile-logo" src="./assets/iphone-icon.svg" width="36" height="36" alt=""><p>Familien-Dashboard</p></header>
+  <div id="app" class="mobile-app" data-view="einkauf">
+    <header class="mobile-brand">
+      <img id="mobile-logo" src="./assets/iphone-icon.svg" width="36" height="36" alt="">
+      <h1 id="shopping-title">Einkauf</h1>
+      <p id="mobile-brand-name" hidden>Familien-Dashboard</p>
+      <details class="mobile-sync" id="mobile-sync" hidden>
+        <summary aria-label="Synchronisierungsstatus"></summary>
+        <p role="status" id="mobile-sync-text"></p>
+      </details>
+    </header>
     <main class="mobile-content">
       <div class="mobile-status" id="mobile-status" hidden>
         <p role="status" id="mobile-status-text"></p>
         <button type="button" id="mobile-refresh">Neu laden</button>
       </div>
       <section id="mobile-shopping" aria-labelledby="shopping-title">
-        <header class="mobile-heading">
-          <h1 id="shopping-title">Einkauf</h1>
-          <p>Die gemeinsame Liste für unterwegs.</p>
-        </header>
         <div id="mobile-ha-shopping"></div>
         <div id="mobile-local-shopping" hidden>
           <div id="mobile-single-list">
-            <label class="mobile-picker">Einkaufsliste<select id="mobile-list"></select></label>
+            <div class="mobile-picker"><select id="mobile-list" aria-label="Einkaufsliste"></select></div>
             <button class="primary mobile-add-article" type="button" data-action="mobile-add-article">Artikel hinzufügen</button>
           </div>
           <p class="mobile-error" id="mobile-shopping-error" role="alert" hidden></p>
@@ -100,7 +104,7 @@
             </label>
             <label>
               <input type="radio" name="view" value="market">
-              <span><strong>Marktmodus</strong><small>Eine Liste mit größerer Schrift und großen Flächen zum Abhaken.</small></span>
+              <span><strong>Marktmodus</strong><small>Eine Liste mit größerer Schrift und größeren Kreisen zum Abhaken.</small></span>
             </label>
           </fieldset>
           <label class="mobile-setting-toggle">
@@ -124,6 +128,7 @@
           <h2 id="mobile-ha-settings-heading">Home Assistant und Alexa</h2>
           <div id="mobile-ha-settings"></div>
         </section>
+        <small class="mobile-version">Version 1.4.6</small>
       </section>
     </main>
     <nav class="mobile-nav" aria-label="iPhone-Menü">

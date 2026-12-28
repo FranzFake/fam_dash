@@ -1,6 +1,7 @@
 import { validateAppSettings, mergeAppSettings } from '../mockups/klar-varianten/assets/data/app-settings-schema.js';
 
 const PREFIX = '/local/familie/api/settings';
+const mobileAppearance = new Set(['nightDarkness','nightSurface','nightGray']);
 const error = (message, status = 400) => Object.assign(Error(message), {status});
 async function body(req) {
   let size = 0; const chunks = [];
@@ -22,7 +23,7 @@ export function createAppSettingsApi({connectionStore = null} = {}) {
     if (stored.apiVersion !== 1 || !Number.isSafeInteger(stored.revision) || stored.revision < 1) throw Error();
     return {apiVersion:1,revision:stored.revision,values:validateAppSettings(stored.values)};
   }
-  return async function handle(req,res,url) {
+  return async function handle(req,res,url,{mobile = false} = {}) {
     if (url.pathname !== PREFIX && url.pathname !== PREFIX + '/migrate') return false;
     if (!/^(127\.0\.0\.1|localhost)(:\d+)?$/.test(req.headers.host || '') || ['cross-site','same-site'].includes(req.headers['sec-fetch-site'])) {json(res,403,{error:'Nur über die App verfügbar.'});return true;}
     if (!['GET','POST'].includes(req.method)) {json(res,405,{error:'Methode nicht erlaubt.'});return true;}
@@ -31,7 +32,9 @@ export function createAppSettingsApi({connectionStore = null} = {}) {
     try {
       if (req.method === 'GET') {
         if (url.pathname !== PREFIX) {json(res,405,{error:'Methode nicht erlaubt.'});return true;}
-        json(res,200,snapshot());return true;
+        const current = snapshot();
+        if (mobile) current.values = Object.fromEntries(Object.entries(current.values).filter(([key]) => mobileAppearance.has(key)));
+        json(res,200,current);return true;
       }
       const input = await body(req), migrate = url.pathname.endsWith('/migrate');
       if (!input || Array.isArray(input) || typeof input !== 'object' || Object.keys(input).some(key => !['values',...(migrate ? [] : ['revision'])].includes(key))) throw error('Ungültige Anfrage.');

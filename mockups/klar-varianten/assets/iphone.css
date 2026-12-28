@@ -3,21 +3,58 @@
   --mobile-max: 480px;
   --mobile-gutter: 20px;
 }
+.mobile-page, .mobile-page body { height: 100%; overflow: hidden; overscroll-behavior-y: none; }
 .mobile-app {
-  min-height: 100vh;
-  min-height: 100dvh;
+  height: 100vh;
+  height: 100dvh;
   max-width: var(--mobile-max);
   margin-inline: auto;
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
 }
 .mobile-brand {
+  position: relative;
+  z-index: 1;
   display: flex;
   align-items: center;
   gap: 10px;
   padding: calc(16px + env(safe-area-inset-top)) var(--mobile-gutter) 12px;
   font-size: 14px;
   font-weight: 700;
+}
+.mobile-brand h1 { font: inherit; }
+.mobile-app[data-view="einkauf"] .mobile-brand { padding-bottom: 6px; }
+.mobile-sync { position: relative; margin-inline-start: auto; }
+.mobile-sync summary {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 36px;
+  list-style: none;
+  border-radius: 8px;
+  color: var(--muted);
+  cursor: pointer;
+}
+.mobile-sync summary::-webkit-details-marker { display: none; }
+.mobile-sync summary:focus-visible { outline: 2px solid var(--accent); }
+.mobile-sync summary .icon { width: 18px; height: 18px; }
+.mobile-sync[data-state="live"] summary { color: var(--family); }
+.mobile-sync[data-state="poll"] summary, .mobile-sync[data-state="pending"] summary { color: var(--accent); }
+.mobile-sync[data-state="warning"] summary { color: var(--coral-ink); background: var(--coral-bg); }
+.mobile-sync[data-state="warning"] summary::after { content: "!"; position: absolute; top: 2px; right: 7px; font-size: 12px; }
+.mobile-sync p {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  width: min(265px, calc(100vw - 2 * var(--mobile-gutter)));
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: 0 4px 14px rgb(0 0 0 / .12);
+  background: var(--panel);
+  font-weight: 500;
+  overflow-wrap: anywhere;
 }
 #mobile-logo {
   display: block;
@@ -26,7 +63,8 @@
   height: 36px;
   border-radius: 11px;
 }
-.mobile-content { flex: 1; padding: 16px var(--mobile-gutter) 32px; }
+.mobile-content { min-height: 0; overflow: auto; overscroll-behavior-y: contain; padding: 16px var(--mobile-gutter) 24px; }
+.mobile-app[data-view="einkauf"] .mobile-content { padding-top: 6px; }
 .mobile-heading { margin-bottom: 22px; }
 .mobile-heading h1 { font-size: clamp(30px, 9vw, 38px); line-height: 1.12; letter-spacing: -.04em; }
 .mobile-heading p { font-size: 16px; margin-top: 7px; color: var(--muted); }
@@ -54,8 +92,7 @@
 .mobile-notes .note h3 { font-size: 18px; margin-bottom: 4px; }
 .mobile-notes .note p { font-size: 15px; line-height: 1.45; }
 .mobile-empty { border: 1px dashed var(--line); border-radius: 14px; padding: 15px; color: var(--muted); font-size: 15px; line-height: 1.4; }
-.mobile-picker { display: grid; gap: 7px; }
-.mobile-picker { color: var(--muted); font-size: 13px; font-weight: 650; margin-bottom: 12px; }
+.mobile-picker { margin-bottom: 12px; }
 .mobile-picker select {
   padding: 10px 13px;
   min-width: 0;
@@ -68,7 +105,7 @@
   font-size: 16px;
 }
 .mobile-add-article { width: 100%; min-height: 50px; border-radius: 13px; font-size: 16px; }
-.mobile-lists { display: grid; gap: 16px; margin-top: 25px; }
+.mobile-lists { display: grid; gap: 16px; margin-top: 14px; }
 .mobile-list-panel { min-width: 0; }
 .mobile-list-panel .mobile-list-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 12px; }
 .mobile-category-title { margin-bottom: 3px; font-size: 18px; overflow-wrap: anywhere; }
@@ -85,45 +122,38 @@
 .mobile-panel-add { flex-shrink: 0; color: var(--accent); background: var(--soft); padding-inline: 9px; }
 .mobile-panel-add .icon { width: 17px; height: 17px; }
 .mobile-items { margin: 0; padding: 0; list-style: none; border: 1px solid var(--line); border-radius: 15px; background: var(--panel); }
-.mobile-items li { display: flex; align-items: center; }
 .mobile-items li + li { border-top: 1px solid var(--line); }
-.mobile-items li:first-child .mobile-item { border-radius: 14px 0 0 0; }
-.mobile-items li:last-child .mobile-item { border-radius: 0 0 0 14px; }
-.mobile-items li:only-child .mobile-item { border-radius: 14px 0 0 14px; }
 .mobile-items .mobile-item-edit { color: var(--muted); margin-right: 3px; }
 .mobile-item-edit .icon { width: 17px; height: 17px; }
-.mobile-item {
+.mobile-item, .ha-shop-mobile .ha-shop-item {
   display: flex;
-  border: none;
-  border-radius: 0;
-  flex: 1;
+  align-items: center;
   min-width: 0;
-  min-height: 54px;
-  gap: 12px;
-  padding: 9px 13px;
-  justify-content: flex-start;
-  text-align: start;
+  min-height: 51px;
+  gap: 3px;
+  padding-inline-start: 2px;
   font-size: 16px;
 }
+.mobile-check-button, .mobile-check-placeholder { display: grid; place-items: center; flex: 0 0 44px; width: 44px; height: 44px; }
+.mobile-check-button:focus-visible { outline-offset: -2px; }
 .mobile-check {
-  flex: 0 0 25px;
-  width: 25px;
-  height: 25px;
+  width: 23px;
+  height: 23px;
   display: grid;
   place-items: center;
   border: 1px solid var(--muted);
   border-radius: 50%;
 }
 .mobile-check .icon { width: 16px; height: 16px; }
-.mobile-item-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.mobile-item-text { flex: 1; min-width: 0; padding: 8px 4px 8px 0; overflow-wrap: anywhere; }
 .mobile-item-text strong { font-weight: 600; }
-.mobile-item-text small { display: block; margin-top: 2px; font-size: 13px; color: var(--muted); }
+.mobile-item-text small { display: block; margin-top: 2px; font-size: 13px; color: var(--muted); white-space: pre-line; }
 .mobile-priority { font-weight: 700; color: var(--coral-ink); }
-.mobile-item[aria-pressed="true"] .mobile-check { background: var(--family-bg); color: var(--family); border-color: var(--family); }
-.mobile-item[aria-pressed="true"] strong { text-decoration: line-through; color: var(--muted); }
-[data-shopping-mode="market"] .mobile-item { min-height: 76px; gap: 15px; padding: 12px 15px; font-size: 20px; }
-[data-shopping-mode="market"] .mobile-check { flex-basis: 33px; width: 33px; height: 33px; }
-[data-shopping-mode="market"] .mobile-check .icon { width: 22px; height: 22px; }
+.is-done .mobile-check { background: var(--family-bg); color: var(--family); border-color: var(--family); }
+.mobile-item.is-done strong { text-decoration: line-through; color: var(--muted); }
+[data-shopping-mode="market"] .mobile-item, .ha-shop-mobile.ha-shop-market .ha-shop-item { min-height: 76px; font-size: 20px; }
+[data-shopping-mode="market"] .mobile-check, .ha-shop-mobile.ha-shop-market .mobile-check { width: 32px; height: 32px; }
+[data-shopping-mode="market"] .mobile-check .icon, .ha-shop-mobile.ha-shop-market .mobile-check .icon { width: 21px; height: 21px; }
 [data-shopping-mode="market"] .mobile-item-text small { font-size: 15px; }
 .mobile-completed { margin-top: 16px; }
 .mobile-completed summary {
@@ -170,6 +200,7 @@
 .mobile-retention, .mobile-order { border-top: 1px solid var(--line); margin-top: 20px; padding-top: 15px; }
 .mobile-retention h2, .mobile-order h2 { font-size: 17px; margin-bottom: 7px; }
 .mobile-retention .hint, .mobile-order .hint { margin: 5px 0 9px; }
+.mobile-version { display: block; margin-top: 24px; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
 .mobile-order-list { margin: 0; padding: 0; list-style: none; border: 1px solid var(--line); border-radius: 13px; background: var(--panel); }
 .mobile-order-list:empty { display: none; }
 .mobile-order-list li { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 3px 6px 3px 13px; }
@@ -193,9 +224,6 @@
 .mobile-status { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
 .mobile-status button { flex-shrink: 0; }
 .mobile-nav {
-  position: sticky;
-  bottom: 0;
-  z-index: 4;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 4px;

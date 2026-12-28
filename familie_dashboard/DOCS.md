@@ -103,7 +103,7 @@ In der eigenen Installation bleibt zu prüfen: Einen Artikel per Alexa hinzufüg
 
 Unter **Einstellungen → Allgemein → Displaysperre** die Bildschirm-Entität der Fully-Kiosk-Integration auswählen, eine eigene vierstellige Display-PIN vergeben und **Displaysperre speichern** drücken. Die Display-PIN ist unabhängig von der Einstellungs-PIN.
 
-Das Ein/Aus-Symbol **Deaktivieren** oben rechts neben den Darstellungstasten sperrt alle Dashboard-Ansichten und schaltet das ausgewählte Display aus. Nach dem Aufwecken öffnet eine Berührung das PIN-Ziffernfeld. Das Gerät muss das Aufwecken durch Berührung unterstützen.
+Das Ein/Aus-Symbol **Deaktivieren** oben rechts neben den Darstellungstasten sperrt die Ansichten des Wanddashboards und schaltet das ausgewählte Display aus. Die iPhone-Ansicht mit Einkauf und Hinweisen bleibt erreichbar und verwendet weiter ihre Geräteanmeldung. Nach dem Aufwecken des Wanddisplays öffnet eine Berührung das PIN-Ziffernfeld. Das Gerät muss das Aufwecken durch Berührung unterstützen.
 
 Die App stellt die Statusentität `binary_sensor.familien_dashboard_gesperrt` bereit: `on` bedeutet gesperrt, `off` bedeutet aktiv. Die Bewegungsautomation darf den Bildschirm nur bei `off` schalten. Dafür vor den Bildschirmaktionen diese Bedingung ergänzen und nach Wartezeiten erneut prüfen:
 

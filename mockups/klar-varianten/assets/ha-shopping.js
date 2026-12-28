@@ -18,43 +18,49 @@ const targets=(source,item)=>lists().filter(other=>other.id!==source.id && can(o
   (!item.due || other.features[hasDate(item)?'dueDate':'dueTime']) && (item.status!=='completed' || other.features.update));
 const suggestions=()=>[...(haShopping.value?.shoppingPresets || []),...store.data.shoppingPresets];
 
-function itemRow(list,item,completed,busy) {
+function itemRow(list,item,completed,busy,mobile) {
   const editable=list.available && !haShopping.error;
   const {title,details}=shoppingRowText({...item,title:item.summary});
   const descriptions=[details,item.description].filter(Boolean);
   const content=`<span><strong>${esc(title)}</strong>${descriptions.map(line=>`<small>${esc(line)}</small>`).join('')}</span>`;
-  return `<li class="ha-shop-item ${completed?'is-done':''}"${busy?' aria-busy="true"':''}>${can(list,'update')
-    ? `<button type="button" class="ha-shop-check" data-ha-action="status" data-list="${esc(list.id)}" data-uid="${esc(item.uid)}" aria-label="${esc([title,...descriptions].join(', '))} ${completed?'wieder öffnen':'abhaken'}" aria-pressed="${completed}" ${busy?'disabled':''}><i aria-hidden="true">${completed?icon('check'):''}</i>${content}</button>`
-    : `<div class="ha-shop-check"><i aria-hidden="true">${completed?icon('check'):''}</i>${content}</div>`}
+  const circle=`<i${mobile?' class="mobile-check"':''} aria-hidden="true">${completed?icon('check'):''}</i>`;
+  const toggle=can(list,'update')
+    ? `<button type="button" class="${mobile?'icon-button mobile-check-button':'ha-shop-check'}" data-ha-action="status" data-list="${esc(list.id)}" data-uid="${esc(item.uid)}" aria-label="${esc([title,...descriptions].join(', '))} ${completed?'wieder öffnen':'abhaken'}" aria-pressed="${completed}" ${busy?'disabled':''}>${circle}${mobile?'':content}</button>`
+    : mobile ? `<span class="mobile-check-placeholder" aria-hidden="true">${circle}</span>` : `<div class="ha-shop-check">${circle}${content}</div>`;
+  return `<li class="ha-shop-item ${completed?'is-done':''}"${busy?' aria-busy="true"':''}>${toggle}${mobile?`<div class="mobile-item-text">${content}</div>`:''}
     ${editable?`<button type="button" class="icon-button" data-ha-action="edit" data-list="${esc(list.id)}" data-uid="${esc(item.uid)}" aria-label="${esc(item.summary)} verwalten" ${busy?'disabled':''}>${icon('edit')}</button>`:''}</li>`;
 }
 
-function listCard(list,showDone) {
+function listCard(list,showDone,mobile) {
   // Only the displayed status changes early. Server snapshots and item versions stay authoritative.
   const changes=pendingStatuses.get(list.id), open=[], done=[];
   for (const item of list.items) ((changes?.get(item.uid) ?? item.status)==='completed' ? done : open).push(item);
-  const rows=(items,completed)=>items.map(item=>itemRow(list,item,completed,Boolean(changes?.has(item.uid)))).join('');
+  const rows=(items,completed)=>items.map(item=>itemRow(list,item,completed,Boolean(changes?.has(item.uid)),mobile)).join('');
   const id=esc(list.id), color=/^#[0-9a-f]{6}$/i.test(list.color)?list.color:'#315fe9';
   return `<section class="ha-shop-card" style="--ha-list-color:${color}">
-    <header><span class="ha-shop-symbol">${icon(list.icon)}</span><div><h2>${esc(list.name)}</h2><p>${open.length} offen · <span role="status">${changes?.size?'Wird synchronisiert …':esc(statusOf(list))}</span></p></div>
+    <header><span class="ha-shop-symbol">${icon(list.icon)}</span><div><h2>${esc(list.name)}</h2><p>${open.length} offen${mobile?'':` · <span role="status">${changes?.size?'Wird synchronisiert …':esc(statusOf(list))}</span>`}</p></div>
     ${can(list,'add')?`<button type="button" data-ha-action="add" data-list="${id}" aria-label="Artikel zu ${esc(list.name)} hinzufügen">${icon('plus')} Artikel</button>`:''}</header>
     ${open.length?`<ul>${rows(open,false)}</ul>`:`<p class="ha-shop-empty">${list.available?'Keine offenen Artikel.':'Kein aktueller Stand verfügbar.'}</p>`}
     ${showDone && done.length?`<details data-ha-done="${id}" ${expanded.has(list.id)?'open':''}><summary>Erledigt · ${done.length}</summary><ul>${rows(done,true)}</ul></details>`:''}
     ${can(list,'remove') && done.length?`<button type="button" class="text-button" data-ha-action="clear" data-list="${id}" ${changes?.size?'disabled':''}>Erledigte löschen</button>`:''}</section>`;
 }
 
-export function renderHaShopping(root,{mode='lists',showDone=true}={}) {
+export function renderHaShopping(root,{mode='lists',showDone=true,mobile=false,onSync}={}) {
   const value=haShopping.value, entries=lists();
   if (!entries.some(list=>list.id===selected)) selected=value?.defaultId || entries[0]?.id || '';
   if (!entries.some(list=>list.id===selected)) selected=entries[0]?.id || '';
-  const state=haShopping.error || (!value ? 'Verbindung zu den Einkaufslisten wird geprüft …' : !entries.length ? 'Keine Home-Assistant-Liste ist eingeblendet.' :
-    entries.every(list=>list.sync==='live') ? 'Home Assistant · Live synchronisiert' :
-    entries.every(list=>list.available) ? 'Home Assistant · Automatische Aktualisierung' :
-    entries.some(list=>list.available) ? 'Home Assistant · Einige Listen sind nicht verfügbar' : 'Home Assistant · Verbindung unterbrochen. Letzter geladener Stand.');
-  const markup=`<div class="ha-shop ha-shop-${mode}"><p class="ha-shop-sync" role="status">${esc(state)}</p>
-    ${entries.length && mode!=='categories'?`<label class="ha-shop-picker">Einkaufsliste<select data-ha-picker>${entries.map(list=>`<option value="${esc(list.id)}" ${list.id===selected?'selected':''}>${esc(list.name)}</option>`).join('')}</select></label>`:''}
-    <div class="ha-shop-lists">${(mode==='categories'?entries:entries.filter(list=>list.id===selected)).map(list=>listCard(list,showDone)).join('')}</div></div>`;
-  const draw=()=>renderHaShopping(root,{mode,showDone});
+  const [state,message]=haShopping.error ? ['warning',haShopping.error] : !value ? ['pending','Verbindung zu den Einkaufslisten wird geprüft …'] :
+    !entries.length ? ['idle','Keine Home-Assistant-Liste ist eingeblendet.'] :
+    entries.every(list=>list.sync==='live') ? ['live','Home Assistant · Live synchronisiert'] :
+    entries.every(list=>list.available) ? ['poll','Home Assistant · Automatische Aktualisierung'] :
+    ['warning',entries.some(list=>list.available) ? 'Home Assistant · Einige Listen sind nicht verfügbar' : 'Home Assistant · Verbindung unterbrochen. Letzter geladener Stand.'];
+  if (state!=='warning' && pendingStatuses.size) onSync?.('pending','Änderungen werden synchronisiert …');
+  else onSync?.(state,message);
+  const picker=`<select aria-label="Einkaufsliste" data-ha-picker>${entries.map(list=>`<option value="${esc(list.id)}" ${list.id===selected?'selected':''}>${esc(list.name)}</option>`).join('')}</select>`;
+  const markup=`<div class="ha-shop ha-shop-${mode}${mobile?' ha-shop-mobile':''}">${mobile ? (!entries.length && state!=='pending'?`<p class="ha-shop-empty">${esc(message)}</p>`:'') : `<p class="ha-shop-sync" role="status">${esc(message)}</p>`}
+    ${entries.length && mode!=='categories'?(mobile?`<div class="ha-shop-picker">${picker}</div>`:`<label class="ha-shop-picker">Einkaufsliste${picker}</label>`):''}
+    <div class="ha-shop-lists">${(mode==='categories'?entries:entries.filter(list=>list.id===selected)).map(list=>listCard(list,showDone,mobile)).join('')}</div></div>`;
+  const draw=()=>renderHaShopping(root,{mode,showDone,mobile,onSync});
   if (lastTargets.get(root)!==markup) {
     const focus=document.activeElement, focusData=root.contains(focus) ? focus.dataset : null;
     const wasPicker=root.contains(focus) && focus.hasAttribute('data-ha-picker');

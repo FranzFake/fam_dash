@@ -16,6 +16,8 @@ const listPicker = $('#mobile-list'), singleList = $('#mobile-single-list'), ord
 const shoppingError = $('#mobile-shopping-error');
 const settingsForm = $('#mobile-shopping-settings');
 const shoppingSection = $('#mobile-shopping'), lists = $('#mobile-lists'), panelTemplate = $('#mobile-list-panel');
+const mobileApp = $('.mobile-app'), mobileContent = $('.mobile-content'), sync = $('#mobile-sync');
+const syncSummary = sync.querySelector('summary'), syncText = $('#mobile-sync-text');
 const pendingItems = new Set();
 const panels = new Map();
 const confirmationDate = new Intl.DateTimeFormat('de-DE', { dateStyle: 'medium', timeStyle: 'short' });
@@ -40,6 +42,12 @@ function setView() {
     if (tab === current) tab.link.setAttribute('aria-current', 'page');
     else tab.link.removeAttribute('aria-current');
   }
+  const shopping = current === tabs[0];
+  mobileApp.dataset.view = current.hash.slice(1);
+  $('#shopping-title').hidden = !shopping;
+  $('#mobile-brand-name').hidden = shopping;
+  sync.hidden = !shopping || haShopping.value?.active === false;
+  if (!shopping) sync.open = false;
   document.title = current.name + ' · Familie';
 }
 
@@ -54,7 +62,8 @@ function saveShoppingPreferences() {
 
 function availability() {
   const { available, error } = organizerStatus();
-  const disconnected = !navigator.onLine || !available || error === 'Direktzugriff erneut anmelden.';
+  const usesOrganizer = mobileApp.dataset.view === 'hinweise' || haShopping.value?.active !== true;
+  const disconnected = !navigator.onLine || usesOrganizer && (!available || error === 'Direktzugriff erneut anmelden.');
   $('#mobile-status').hidden = !disconnected;
   $('#mobile-status-text').textContent = error === 'Direktzugriff erneut anmelden.'
     ? 'Bitte melde dieses Gerät erneut an.'
@@ -86,11 +95,13 @@ function noteCard(note) {
 function itemList(items) {
   return `<ul class="mobile-items">${items.map(item => {
     const { title, details } = shoppingRowText(item);
-    return `<li><button class="mobile-item" type="button" data-action="mobile-toggle" data-id="${esc(item.id)}" aria-pressed="${item.done}" aria-label="${esc(title)}${details ? ', ' + esc(details) : ''} ${item.done ? 'wieder öffnen' : 'abhaken'}">
-    <span class="mobile-check" aria-hidden="true">${item.done ? icon('check') : ''}</span>
+    return `<li class="mobile-item${item.done ? ' is-done' : ''}">
+    <button class="icon-button mobile-check-button" type="button" data-action="mobile-toggle" data-id="${esc(item.id)}" aria-pressed="${item.done}" aria-label="${esc(title)}${details ? ', ' + esc(details) : ''} ${item.done ? 'wieder öffnen' : 'abhaken'}">
+      <span class="mobile-check" aria-hidden="true">${item.done ? icon('check') : ''}</span>
+    </button>
     <span class="mobile-item-text"><strong>${esc(title)}</strong>${details ? `<small>${esc(details)}</small>` : ''}</span>
     ${item.priority ? '<span class="mobile-priority" aria-hidden="true">!</span>' : ''}
-  </button>${iconBtn('mobile-edit-item','edit',item.title + ' bearbeiten',item.id,'mobile-item-edit')}</li>`;
+    ${iconBtn('mobile-edit-item','edit',item.title + ' bearbeiten',item.id,'mobile-item-edit')}</li>`;
   }).join('')}</ul>`;
 }
 
@@ -189,7 +200,31 @@ function renderShoppingSource() {
   $('#mobile-local-retention').hidden = remote;
   const root = $('#mobile-ha-shopping');
   root.hidden = !remote;
-  if (remote) renderHaShopping(root,{mode:shoppingMode,showDone:showCompleted});
+  sync.hidden = !remote || shoppingSection.hidden;
+  if (!remote) sync.open = false;
+  if (remote) renderHaShopping(root,{mode:shoppingMode,showDone:showCompleted,mobile:true,onSync:renderSync});
+}
+
+function renderSync(state, message) {
+  sync.dataset.state = state;
+  if (syncText.textContent !== message) syncText.textContent = message;
+  syncSummary.setAttribute('aria-label', 'Synchronisierung: ' + message);
+  syncSummary.title = message;
+}
+
+function refreshVisibleOrganizer(onEntry = false) {
+  if (document.hidden || !navigator.onLine) return;
+  const view = mobileApp.dataset.view;
+  const localShopping = haShopping.value?.active === false;
+  if (view === 'hinweise' || view === 'einkauf' && localShopping || onEntry && view === 'einstellungen' && localShopping) {
+    void organizer.refresh().catch(() => {});
+  }
+}
+
+function refreshOnEntry() {
+  if (document.hidden || !navigator.onLine) return;
+  if (mobileApp.dataset.view === 'einstellungen') void haShopping.refresh();
+  refreshVisibleOrganizer(true);
 }
 
 function showShoppingError(error) {
@@ -321,6 +356,10 @@ document.addEventListener('click', async event => {
 });
 
 $('#mobile-refresh').onclick = () => location.reload();
+syncSummary.innerHTML = icon('refresh');
+document.addEventListener('click', event => {
+  if (sync.open && !sync.contains(event.target)) sync.open = false;
+});
 $('.mobile-compose').insertAdjacentHTML('afterbegin', icon('plus'));
 $('.mobile-add-article').insertAdjacentHTML('afterbegin', icon('plus'));
 for (const tab of tabs) {
@@ -331,11 +370,29 @@ initDialogs();
 initNoteEditor({ mobile: true });
 $('#mobile-ha-settings').innerHTML = haShoppingSettingsButton();
 initHaShoppingSettings();
-window.addEventListener('ha-shopping',renderShoppingSource);
-startHaShopping();
+let previousShoppingSource;
+window.addEventListener('ha-shopping',() => {
+  const source = haShopping.value?.active;
+  renderShoppingSource();
+  availability();
+  if (previousShoppingSource === true && source === false) refreshVisibleOrganizer(true);
+  previousShoppingSource = source;
+});
 initAppearance(() => ({ ...store.data.settings, idle: 0 }));
 setView();
 render();
-window.addEventListener('hashchange', () => { setView(); window.scrollTo(0, 0); });
+const updateShoppingPolling = startHaShopping({isActive:() => !shoppingSection.hidden,retryMs:30000});
+if (mobileApp.dataset.view === 'einstellungen') void haShopping.refresh();
+window.addEventListener('hashchange', () => {
+  setView();
+  mobileContent.scrollTop = 0;
+  updateShoppingPolling();
+  refreshOnEntry();
+  availability();
+});
+window.addEventListener('online',refreshOnEntry);
+window.addEventListener('pageshow',event => { if (event.persisted) refreshOnEntry(); });
+document.addEventListener('visibilitychange',refreshOnEntry);
+setInterval(refreshVisibleOrganizer,10000);
 window.addEventListener('family-data', render);
 for (const event of ['organizer-status', 'online', 'offline']) window.addEventListener(event, availability);

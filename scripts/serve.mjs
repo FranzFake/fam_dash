@@ -19,6 +19,7 @@ import { createCamerasApi } from './cameras-api.mjs';
 import { withDashboardVersion } from './dashboard-version.mjs';
 import { createHaShoppingApi } from './ha-shopping-api.mjs';
 import { createAlexaRadioApi } from './alexa-radio-api.mjs';
+import { createMobileApi } from './mobile-api.mjs';
 
 try { loadServerEnvironment(); }
 catch (error) { console.error(error.message); process.exit(1); }
@@ -34,10 +35,11 @@ const googleRoutes = createGoogleRoutesApi();
 const googleTiles = createGoogleTilesApi();
 const appSettings = createAppSettingsApi({connectionStore});
 const organizer = createOrganizerApi({connectionStore});
-const shopping = createHaShoppingApi({connectionStore,authorizeSettings:organizer.authorizeSettings});
 const webuntis = createWebUntisApi({connectionStore, authorizeSettings: organizer.authorizeSettings});
 const subscriptions = createCalendarSubscriptionsApi({ connectionStore, authorizeSettings: organizer.authorizeSettings });
 const display = createDisplayControlApi({connectionStore,authorizeSettings:organizer.authorizeSettings,revokeSettings:organizer.revokeSettings});
+const shopping = createHaShoppingApi({connectionStore,authorizeSettings:organizer.authorizeSettings,isLocked:display.isLocked});
+const mobile = createMobileApi({organizer,settings:appSettings,shopping});
 const radio = createAlexaRadioApi({connectionStore,authorizeSettings:organizer.authorizeSettings,isLocked:display.isLocked});
 const cameras = createCamerasApi({connectionStore,authorizeSettings:organizer.authorizeSettings,isLocked:display.isLocked});
 const notifications = createPhotoNotifications({connectionStore,authorizeSettings:organizer.authorizeSettings,isLocked:display.isLocked});
@@ -46,6 +48,7 @@ const server = http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url, 'http://localhost');
     if (await notifications.accept(req,res,url)) return;
+    if (await mobile(req,res,url)) return;
     if (display.guard(req,res,url)) return;
     if (req.method === 'GET' && url.pathname === base + 'api/runtime') {
       const build = await readFile(path.resolve(root,'../dist/build-info.json'),'utf8').then(raw=>JSON.parse(raw).build).catch(()=>'development');

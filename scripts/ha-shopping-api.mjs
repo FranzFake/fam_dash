@@ -68,7 +68,7 @@ export function createHaShoppingApi({connectionStore,authorizeSettings,isLocked=
   let revision = 0, syncCycle = 0, closed = false;
   const config = () => getConfig(connectionStore);
   const properties = () => connectionStore?.get(propertiesKey) || {entries:[],presets:[]};
-  const assertUnlocked=()=>{if (isLocked()) throw fail('Dashboard ist deaktiviert. Bitte mit der Display-PIN freigeben.',423);};
+  const assertUnlocked=mobile=>{if (!mobile && isLocked()) throw fail('Dashboard ist deaktiviert. Bitte mit der Display-PIN freigeben.',423);};
   const serial = fn => {const task=queue.then(fn);queue=task.catch(()=>{});return task;};
   function signal() {revision++; for (const wake of listeners) wake();}
   const visible = () => config().lists.filter(list=>list.visible);
@@ -96,14 +96,14 @@ export function createHaShoppingApi({connectionStore,authorizeSettings,isLocked=
     });
     return {cursor:instance+':'+revision,active:saved.lists.length>0,defaultId:saved.defaultId,lists,connected:catalogAvailable,shoppingPresets:metadata.presets};
   };
-  async function storeProperties(state) {
-    assertUnlocked();
+  async function storeProperties(state,mobile) {
+    assertUnlocked(mobile);
     if (state.entries.length>10000) throw fail('Der Speicher für Artikelangaben ist voll.',507);
     try {await connectionStore.set(propertiesKey,state);}
     catch {throw fail('Die Angaben konnten im Familien-Dashboard nicht gespeichert werden.',503);}
     signal();
   }
-  async function saveProperties(entity,uid,details,title='') {
+  async function saveProperties(mobile,entity,uid,details,title='') {
     const state=properties();
     const matches=row=>row.entity===entity && row.uid===uid;
     const current=state.entries.find(matches)?.details || emptyDetails();
@@ -114,12 +114,12 @@ export function createHaShoppingApi({connectionStore,authorizeSettings,isLocked=
       const normalized=shoppingNameKey(title);
       state.presets=[...state.presets.filter(preset=>shoppingNameKey(preset.title)!==normalized),{title,...details}].slice(-maxShoppingPresets);
     }
-    await storeProperties(state);
+    await storeProperties(state,mobile);
   }
-  async function forgetProperties(entity,uids) {
+  async function forgetProperties(mobile,entity,uids) {
     const state=properties(), gone=new Set(uids);
     const entries=state.entries.filter(row=>row.entity!==entity || !gone.has(row.uid));
-    if (entries.length!==state.entries.length) await storeProperties({...state,entries});
+    if (entries.length!==state.entries.length) await storeProperties({...state,entries},mobile);
   }
   async function request(route,payload,write = false) {
     if (!supervisorToken) throw fail('Home Assistant ist nur über das Add-on verbunden.',503);
@@ -216,7 +216,7 @@ export function createHaShoppingApi({connectionStore,authorizeSettings,isLocked=
     if (!entity?.available) throw missing();
     return entity.features;
   }
-  async function action(input) {
+  async function action(input,mobile) {
     const {operation,entity,uid,summary,status,target,description,expected} = input;
     if (!['add','edit','status','remove','clear','move','properties'].includes(operation)) throw fail('Unbekannte Einkaufsaktion.');
     // Restrict the Supervisor credential to user-selected To-do entities and fixed actions.
@@ -229,7 +229,7 @@ export function createHaShoppingApi({connectionStore,authorizeSettings,isLocked=
       catch {throw fail('Bitte Anzahl und weitere Eigenschaften prüfen.');}
     }
     const requireFeature = (value,feature) => {if (!value[feature]) throw fail('Diese Aktion wird von der Liste nicht unterstützt.',409);};
-    const call = (service,id,fields) => {assertUnlocked();return request('services/todo/'+service,{entity_id:id,...fields},true);};
+    const call = (service,id,fields) => {assertUnlocked(mobile);return request('services/todo/'+service,{entity_id:id,...fields},true);};
     const read = async id => {
       try {return await readList(id);} catch (error) {setCache(id,null,false,'offline');throw error;}
     };
@@ -262,7 +262,7 @@ export function createHaShoppingApi({connectionStore,authorizeSettings,isLocked=
       }
       if (details && hasDetails(details)) {
         if (added.length!==1) throw fail('Artikel wurde hinzugefügt. Die Eigenschaften konnten keinem eindeutigen Eintrag zugeordnet werden. Bitte öffne den Artikel in der Liste.',409);
-        try {await saveProperties(entity,added[0].uid,details,name);}
+        try {await saveProperties(mobile,entity,added[0].uid,details,name);}
         catch {throw fail('Artikel wurde hinzugefügt, die Eigenschaften wurden nicht gespeichert. Bitte öffne den Artikel in der Liste.',503);}
       }
       return;
@@ -275,7 +275,7 @@ export function createHaShoppingApi({connectionStore,authorizeSettings,isLocked=
       if (completed.length) await call('remove_completed_items',entity,{});
       const after = await confirmed(entity,'Löschen wurde gesendet, aber noch nicht bestätigt. Bitte prüfe die Liste.');
       if (after.some(item=>completed.includes(item.uid))) throw changed();
-      await forgetProperties(entity,completed).catch(()=>{});
+      await forgetProperties(mobile,entity,completed).catch(()=>{});
       return;
     }
     if (!text(uid,2048) || !uid || !text(expected,30000)) throw fail('Artikelkennung fehlt.');
@@ -284,7 +284,7 @@ export function createHaShoppingApi({connectionStore,authorizeSettings,isLocked=
     if ((details || own(input,'expectedProperties') && operation==='move') && input.expectedProperties!==detailVersion(currentDetails)) throw changed();
     if (operation === 'properties') {
       if (!details) throw fail('Die Artikeleigenschaften fehlen.');
-      if (detailVersion(details)!==detailVersion(currentDetails)) await saveProperties(entity,uid,details,item.summary);
+      if (detailVersion(details)!==detailVersion(currentDetails)) await saveProperties(mobile,entity,uid,details,item.summary);
     } else if (operation === 'edit') {
       requireFeature(allowed,'update');
       const name = title(), attrs = descriptionField(allowed);
@@ -295,7 +295,7 @@ export function createHaShoppingApi({connectionStore,authorizeSettings,isLocked=
         if (!after.some(row=>row.uid===uid && row.summary===name && (!own(attrs,'description') || row.description===(attrs.description || '')))) throw changed();
       }
       if (details && detailVersion(details)!==detailVersion(currentDetails) || name!==item.summary && hasDetails(currentDetails)) {
-        try {await saveProperties(entity,uid,details || currentDetails,name);}
+        try {await saveProperties(mobile,entity,uid,details || currentDetails,name);}
         catch (error) {if (remoteChanged) throw fail('Die Änderung in Home Assistant wurde übernommen, die Eigenschaften wurden nicht gespeichert. Bitte öffne den Artikel erneut.',503);throw error;}
       }
     } else if (operation==='status') {
@@ -309,7 +309,7 @@ export function createHaShoppingApi({connectionStore,authorizeSettings,isLocked=
       await call('remove_item',entity,{item:uid});
       const after = await confirmed(entity,'Löschen wurde gesendet, aber noch nicht bestätigt. Bitte prüfe die Liste.');
       if (after.some(row=>row.uid===uid)) throw changed();
-      await forgetProperties(entity,[uid]).catch(()=>{});
+      await forgetProperties(mobile,entity,[uid]).catch(()=>{});
     } else {
       requireFeature(allowed,'remove');
       if (target===entity) throw fail('Bitte eine andere Zielliste auswählen.');
@@ -337,13 +337,13 @@ export function createHaShoppingApi({connectionStore,authorizeSettings,isLocked=
         const dest = (await read(target)).find(row=>row.uid===added[0].uid);
         if (!dest || dest.summary!==item.summary || dest.status!==item.status || dest.description!==item.description || dest.due!==item.due) throw changed();
         find(await read(entity),uid,expected);
-        if (hasDetails(currentDetails)) await saveProperties(target,dest.uid,currentDetails);
+        if (hasDetails(currentDetails)) await saveProperties(mobile,target,dest.uid,currentDetails);
       } catch {throw fail(partial,409);}
       try {
         await call('remove_item',entity,{item:uid});
         if ((await read(entity)).some(row=>row.uid===uid)) throw changed();
       } catch {throw fail('Der Artikel wurde in der Zielliste angelegt. Das Löschen in der ursprünglichen Liste ist nicht bestätigt. Bitte prüfe beide Listen.',409);}
-      await forgetProperties(entity,[uid]).catch(()=>{});
+      await forgetProperties(mobile,entity,[uid]).catch(()=>{});
     }
   }
   async function waitForChange(req,res,since) {
@@ -354,27 +354,28 @@ export function createHaShoppingApi({connectionStore,authorizeSettings,isLocked=
       listeners.add(done);res.once('close',done);
     });
   }
-  async function handle(req,res,url) {
+  async function handle(req,res,url,{mobile = false} = {}) {
     if (url.pathname!==prefix && ![prefix+'/config',prefix+'/change'].includes(url.pathname)) return false;
     if (!/^(127\.0\.0\.1|localhost)(:\d+)?$/.test(req.headers.host || '') || ['cross-site','same-site'].includes(req.headers['sec-fetch-site'])) {json(res,403,{error:'Nur über das Dashboard verfügbar.'});return true;}
     const path=url.pathname.slice(prefix.length), method=req.method;
     if (!(method==='GET' && path!=='/change' || method==='POST' && path)) {json(res,405,{error:'Methode nicht erlaubt.'});return true;}
     if (method==='POST' && (req.headers.origin!=='http://'+req.headers.host || !/^application\/json(?:;|$)/i.test(req.headers['content-type'] || ''))) {json(res,403,{error:'Anfrage abgelehnt.'});return true;}
     try {
+      assertUnlocked(mobile);
       if (!path) {
         const since=url.searchParams.get('since');
         if (since) await waitForChange(req,res,since);
-        assertUnlocked();
+        assertUnlocked(mobile);
         if (!res.destroyed) json(res,200,snapshot());
       } else if (path==='/config') {
-        authorizeSettings(req);
+        authorizeSettings(req,{mobile});
         if (!connectionStore || !supervisorToken) throw fail('Home Assistant ist nur über das Add-on verbunden.',503);
         if (method==='GET') {await discover();json(res,200,{config:config(),catalog:[...catalog.values()]});}
         else {
           const input=await body(req);
           await serial(async ()=>{
-            assertUnlocked();
-            authorizeSettings(req);
+            assertUnlocked(mobile);
+            authorizeSettings(req,{mobile});
             const next=normalizeConfig(input,await discover(),config());
             await connectionStore.set(key,next);
             const ids=new Set(next.lists.filter(list=>list.visible).map(list=>list.id));
@@ -388,13 +389,14 @@ export function createHaShoppingApi({connectionStore,authorizeSettings,isLocked=
         if (!/^[a-zA-Z0-9_-]{8,100}$/.test(input.operationId || '')) throw fail('Kennung der Änderung fehlt.');
         const payload=JSON.stringify(input);
         await serial(async ()=>{
+          assertUnlocked(mobile);
           const saved=receipts.get(input.operationId);
           if (saved) {
             if (saved.payload!==payload) throw fail('Kennung bereits verwendet.',409);
             if (saved.error) throw saved.error;
             return;
           }
-          try {await action(input);receipts.set(input.operationId,{payload});}
+          try {await action(input,mobile);receipts.set(input.operationId,{payload});}
           catch (error) {receipts.set(input.operationId,{payload,error});throw error;}
           finally {
             if (receipts.size>128) receipts.delete(receipts.keys().next().value);

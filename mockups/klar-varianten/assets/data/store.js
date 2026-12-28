@@ -10,10 +10,12 @@ import { subjectColors } from './subject-colors.js';
 import { webUntisNoticeSettings } from './webuntis-notice-settings.js';
 import { createAppSettingsClient, settingsSnapshot } from './app-settings.js';
 import { applyAppSettings, collectAppSettings, legacyAppSettings, validateAppSettings } from './app-settings-schema.js';
-// Server-side consumers of the data store have no document to protect.
-if (typeof document !== 'undefined' && document.documentElement) await import('../display-lock.js');
-const KEY = 'family-dashboard:klar-proposals:v1';
-const SHARED_KEY = 'family-dashboard:app-settings:v1';
+import { isMobilePage } from './api-path.js';
+const mobile = isMobilePage();
+// Only wall pages have a display lock. Server-side consumers have no document.
+if (!mobile && typeof document !== 'undefined' && document.documentElement) await import('../display-lock.js');
+const KEY = 'family-dashboard:klar-proposals:v1' + (mobile ? ':iphone' : '');
+const SHARED_KEY = 'family-dashboard:app-settings:v1' + (mobile ? ':iphone' : '');
 export const UI_KEY = 'family-dashboard:klar-appearance:v1';
 let available = true, contentSnapshot = null;
 const demo = () => ({ version:1,events:[],notes:[],tasks:[],shopping:[],settings:{homeUrl:'',location:'',idle:0,dim:35},timetables:timetableDemo() });
@@ -48,10 +50,10 @@ export const store = { data: load(), save() {
   try { const {version,schoolVersion,organizerVersion,settings,timetables,preferences} = this.data;localStorage.setItem(KEY,JSON.stringify({version,schoolVersion,organizerVersion,settings,timetables,preferences}));return true; } catch {available = false;return false;}
 }, get persistent() { return available; } };
 const defaults = upgrade(demo());
-let cached = null, migrated = false, pendingLegacy = null;
+let cached = null, migrated = mobile, pendingLegacy = null;
 try {
   const saved = JSON.parse(localStorage.getItem(SHARED_KEY));
-  if (saved) { cached = settingsSnapshot(saved.snapshot); migrated = saved.migrated === true; pendingLegacy = saved.legacy ? validateAppSettings(saved.legacy) : null; }
+  if (saved) { cached = settingsSnapshot(saved.snapshot); migrated = mobile || saved.migrated === true; pendingLegacy = saved.legacy ? validateAppSettings(saved.legacy) : null; }
 } catch {}
 let sharedValues = cached?.values || {}, legacy = {};
 try { if (!migrated) legacy = pendingLegacy || legacyAppSettings(store.data,defaults); } catch {}
@@ -80,7 +82,7 @@ function notifyShared(snapshot) {
 export const appSettings = createAppSettingsClient({cached,onChange:notifyShared,onStatus:() => window.dispatchEvent(new Event('app-settings-status'))});
 applyShared();
 async function initializeShared() {
-  const snapshot = await appSettings.initialize(legacy);
+  const snapshot = await (mobile ? appSettings.refresh() : appSettings.initialize(legacy));
   migrated = true; sharedValues = snapshot.values; applyShared(); store.save(); cacheShared(snapshot);
 }
 try { await initializeShared(); } catch { /* Cached app settings remain usable; saving requires the backend. */ }
@@ -92,7 +94,7 @@ const refreshShared = () => {
   refreshing = (migrated ? appSettings.refresh() : initializeShared()).catch(() => {}).finally(() => { refreshing = null; });
   return refreshing;
 };
-setInterval(refreshShared,15000);
+if (!mobile) setInterval(refreshShared,15000);
 window.addEventListener('online',refreshShared);
 document.addEventListener('visibilitychange',refreshShared);
 
@@ -117,8 +119,10 @@ const refreshContent = () => {
   contentRefreshing = organizer.refresh().catch(() => {}).finally(() => {contentRefreshing = null;});
   return contentRefreshing;
 };
-setInterval(refreshContent,5000);
-window.addEventListener('online',refreshContent);
-document.addEventListener('visibilitychange',refreshContent);
+if (!mobile) {
+  setInterval(refreshContent,5000);
+  window.addEventListener('online',refreshContent);
+  document.addEventListener('visibilitychange',refreshContent);
+}
 
 export const organizerStatus = () => ({available:organizer.available,error:organizer.error});

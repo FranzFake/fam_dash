@@ -1,5 +1,11 @@
 # Änderungen
 
+## 1.4.6
+
+- Kompakter Einkauf am iPhone mit fester Navigation und Abhaken über den Kreis. Die Versionsnummer steht unten in den Einstellungen.
+- Die iPhone-Ansicht bleibt bei gesperrtem Wanddisplay erreichbar.
+- Die iPhone-App fragt Hinweise und Einkaufslisten nur in der jeweiligen Ansicht regelmäßig ab.
+
 ## 1.4.5
 
 - Radio Fritz stellt vor dem Start über Home Assistant die Lautstärke des Echo auf 25 %.

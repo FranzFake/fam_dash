@@ -5,6 +5,7 @@ const PREFIX = '/local/familie/api/organizer';
 const error = (message,status = 400) => Object.assign(Error(message),{status});
 const conflict = () => error('Dieser Eintrag wurde auf einem anderen Bildschirm geändert oder gelöscht. Bitte neu öffnen. Dein Entwurf bleibt erhalten.',409);
 const recordKinds = ['notes','tasks','activities','shopping','categories'];
+const mobileKinds = ['notes','shopping'];
 const empty = () => ({...emptyOrganizer(),versions:{},receipts:[]});
 const presetFor = ({title,quantity,attributes}) => ({title,quantity,attributes});
 const hasShoppingDetails = item => Boolean(item.quantity || Object.keys(item.attributes).length);
@@ -52,12 +53,13 @@ export function createOrganizerApi({connectionStore = null, settingsPin = proces
   if (!/^\d{4}$/.test(settingsPin)) throw Error('Die Einstellungs-PIN muss vier Ziffern enthalten.');
   const sessions = new Map(), sessionPrefix = PREFIX + '/settings/';
   let failedPins = 0, blockedUntil = 0;
-  const cleanSessions = () => { for (const [token,expires] of sessions) if (expires <= now()) sessions.delete(token); };
-  const authorizeSettings = req => {
+  const cleanSessions = () => { for (const [token,session] of sessions) if (session.expires <= now()) sessions.delete(token); };
+  const authorizeSettings = (req,{mobile = false} = {}) => {
     cleanSessions();
     const token = req.headers['x-family-settings-token'];
-    if (typeof token !== 'string' || !sessions.has(token)) throw error('Bitte die Einstellungen erneut mit PIN entsperren.',401);
-    sessions.set(token,now() + 5 * 60000);return token;
+    const session = typeof token === 'string' && sessions.get(token);
+    if (!session || session.mobile !== mobile) throw error('Bitte die Einstellungen erneut mit PIN entsperren.',401);
+    session.expires = now() + 5 * 60000;return token;
   };
   let queue = Promise.resolve();
   const serial = fn => {
@@ -74,7 +76,13 @@ export function createOrganizerApi({connectionStore = null, settingsPin = proces
     for (const kind of recordKinds) state.versions[kind] ||= Object.fromEntries(state.data[kind].map(r => [r.id,r._version]));
     return state;
   };
-  const handle = async function handle(req,res,url) {
+  const handle = async function handle(req,res,url,{mobile = false} = {}) {
+    const snapshotForClient = state => {
+      const snapshot = organizerSnapshot(state);
+      // The shared snapshot schema requires a nonempty list of activities.
+      if (mobile) Object.assign(snapshot.data,{tasks:[],activities:emptyOrganizer().data.activities,entries:[]});
+      return snapshot;
+    };
     const sessionAction = url.pathname.startsWith(sessionPrefix) ? url.pathname.slice(sessionPrefix.length) : '';
     if (url.pathname !== PREFIX && url.pathname !== PREFIX + '/migrate' && !['unlock','lock','touch'].includes(sessionAction)) return false;
     if (!/^(127\.0\.0\.1|localhost)(:\d+)?$/.test(req.headers.host || '') || ['cross-site','same-site'].includes(req.headers['sec-fetch-site'])) {json(res,403,{error:'Nur über die App verfügbar.'});return true;}
@@ -85,7 +93,7 @@ export function createOrganizerApi({connectionStore = null, settingsPin = proces
     if (!connectionStore) {json(res,503,{error:'Dauerhafter App-Speicher ist nicht verfügbar.'});return true;}
     try {
       if (req.method === 'GET') {
-        const snapshot = organizerSnapshot(current());
+        const snapshot = snapshotForClient(current());
         if (url.searchParams.get('since') === String(snapshot.revision)) json(res,204);
         else json(res,200,snapshot);
         return true;
@@ -106,20 +114,23 @@ export function createOrganizerApi({connectionStore = null, settingsPin = proces
           }
           failedPins = 0;cleanSessions();
           if (sessions.size >= 64) throw error('Zu viele offene Einstellungen. Bitte einen Bereich schließen.',429);
-          const token = randomBytes(32).toString('hex');sessions.set(token,now() + 5 * 60000);
+          const token = randomBytes(32).toString('hex');sessions.set(token,{mobile,expires:now() + 5 * 60000});
           json(res,200,{token});return true;
         }
         if (sessionAction === 'lock') {
-          sessions.delete(req.headers['x-family-settings-token']);json(res,204);return true;
+          const token = req.headers['x-family-settings-token'];
+          if (sessions.get(token)?.mobile === mobile) sessions.delete(token);
+          json(res,204);return true;
         }
-        authorizeSettings(req);json(res,204);return true;
+        authorizeSettings(req,{mobile});json(res,204);return true;
       }
       if (!input || !recordKey(input.operationId)) throw error('Kennung der Änderung fehlt.');
+      if (mobile && input.type !== 'shopping-retention' && (input.type !== 'records' || !Array.isArray(input.changes) || input.changes.some(change => !mobileKinds.includes(change?.kind)))) throw error('Diese Änderung ist nur am Wanddashboard verfügbar.',403);
       const fingerprint = createHash('sha256').update(JSON.stringify(input)).digest('hex');
       const task = serial(async () => {
-        if (input.type === 'reward-set' || input.type === 'shopping-retention') authorizeSettings(req);
+        if (input.type === 'reward-set' || input.type === 'shopping-retention') authorizeSettings(req,{mobile});
         const state = current(), receipt = state.receipts.find(r => r.id === input.operationId);
-        if (receipt) {if (receipt.hash !== fingerprint) throw error('Kennung bereits verwendet.',409);return organizerSnapshot(state);}
+        if (receipt) {if (receipt.hash !== fingerprint) throw error('Kennung bereits verwendet.',409);return snapshotForClient(state);}
         const next = structuredClone(state);
         if (input.type === 'records') {
           if (!Array.isArray(input.changes) || !input.changes.length || input.changes.length > 500) throw error('Ungültige Änderungen.');
@@ -177,14 +188,14 @@ export function createOrganizerApi({connectionStore = null, settingsPin = proces
         // Retain receipts durably; reject at the bound rather than silently applying an old retry twice.
         if (next.receipts.length > 100000) throw error('App-Speicher muss gewartet werden.',507);
         await connectionStore.set('organizer',next);
-        return organizerSnapshot(next);
+        return snapshotForClient(next);
       });
       json(res,200,await task);
     } catch (caught) {json(res,caught.status || 503,{error:caught.status ? caught.message : 'App-Inhalte konnten nicht dauerhaft geladen oder gespeichert werden. Bitte erneut versuchen.'});}
     return true;
   };
   handle.authorizeSettings = authorizeSettings;
-  handle.revokeSettings = () => sessions.clear();
+  handle.revokeSettings = () => {for (const [token,session] of sessions) if (!session.mobile) sessions.delete(token);};
   handle.reconnect = () => connectionStore ? serial(async () => {
     const stored = connectionStore.get('organizer');
     if (!stored?.data?.shoppingRetentionHours || !stored.data.shopping?.some(item => item.done)) return;
